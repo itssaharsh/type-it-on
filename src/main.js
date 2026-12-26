@@ -15,7 +15,7 @@ import { orderView } from "./order-view.js";
 import { readHash } from "./order.js";
 
 const $ = (s) => document.querySelector(s), root = document.documentElement, q = new URLSearchParams(location.search), film = q.has("film");
-const slow = matchMedia("(prefers-reduced-motion: reduce)"), calm = () => slow.matches || q.has("still"), wait = (s) => new Promise((r) => later.push([clock + s, r])), later = []; let clock = 0;
+const slow = matchMedia("(prefers-reduced-motion: reduce)"), calm = () => slow.matches || q.has("still") || weak, wait = (s) => new Promise((r) => later.push([clock + s, r])), later = []; let clock = 0, weak = false;
 const bitmap = async (u) => { const r = await fetch(u); if (!r.ok) throw Error(u); return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); };
 const shared = readHash(location.hash), START = "Sorry we’re late", first = shared?.design.text ?? START;
 const design = { text: "", ink: shared?.design.ink ?? INKS.tomato, face: FACES[shared?.design.face] ? shared.design.face : "iron", scale: 1, dx: 0, dy: 0 }; let group = shared?.group ?? "";
@@ -132,8 +132,8 @@ addEventListener("pointermove", (e) => { stage.look.x = (e.clientX / W - .5) * .
 
 // ---- Typing, colour, face -------------------------------------------------------------------------------------
 function say(text, { byHand = true } = {}) { if (byHand) own = true; design.text = tidy(text); words.change({ text }); rest = clock; askAgain(); order?.update({ people, design: words.design, group }); }
-// Words that nobody typed by hand are picked as a whole, so that typing replaces them. The click itself would undo that, so it comes after.
-let typed = false; input.addEventListener("input", () => { typed = true; say(input.value); }); input.addEventListener("focus", () => { own = true; if (!typed) setTimeout(() => input.select()); });
+// Words that nobody typed by hand are picked as a whole, so that typing replaces them. The click itself would undo that, so it comes after; a key that is faster than that replaces them too.
+let typed = false, fresh = false; input.addEventListener("input", (e) => { if (fresh && e.data) input.value = e.data; fresh = false; typed = true; say(input.value); }); input.addEventListener("focus", () => { own = true; fresh = !typed; setTimeout(() => { if (fresh) input.select(); fresh = false; }); });
 // Nobody has to find the field first: any letter starts it.
 addEventListener("keydown", (e) => { if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement === document.body && (inSight(0) || inSight(1))) { input.focus({ preventScroll: true }); if (!typed) input.select(); } });
 $("#words").addEventListener("submit", (e) => { e.preventDefault(); input.blur(); });
@@ -159,15 +159,15 @@ const IDEAS = "Ten ideas on six people would take 60 try-⁠ons. Here it takes s
 
 // ---- The clock ------------------------------------------------------------------------------------------------
 function tick(dt) {
-  clock += dt; for (let i = later.length - 1; i >= 0; i--) if (later[i][0] <= clock) later.splice(i, 1)[0][1](); scroll = window.scrollY; let busy = stage.step(dt, scroll) || words.dirty;
+  clock += dt; for (let i = later.length - 1; i >= 0; i--) if (own || later[i][0] <= clock) later.splice(i, 1)[0][1](); scroll = window.scrollY; let busy = stage.step(dt, scroll) || words.dirty;
   sets.forEach((s, k) => { const on = inSight(k); for (const f of s) { f.group.visible = on; if ((on || f.drop) && f.step(dt, calm() ? 0 : clock)) busy = true; } }); big.visible = inSight(1); for (const f of extra) f.step(dt, 0);
   // First the people, then the letters that fly to them, then the print: so nothing trails by a frame.
-  if (letters?.step(dt, stage.y)) busy = true; if (words.step(dt)) { busy = true; for (const p of prints.values()) p.draw(); }
-  if (inSight(2) && sets[2].length) { flat.visible = true; if (clock - hold.by > 2.5 && !calm()) { hold.tx = 6 + 4.1 * Math.sin(clock * .8); hold.ty = 6.4 + 4.6 * Math.sin(clock * .53 + 1); } const k = 1 - Math.exp(-dt * 10), dx = hold.tx - hold.x, dy = hold.ty - hold.y; if (Math.abs(dx) + Math.abs(dy) > .004) { hold.x += dx * k; hold.y += dy * k; drawSpot(); } } else flat.visible = false;
+  if (letters?.step(dt, stage.y)) busy = true; if (words.step(dt)) busy = stale = true; if (stale && !stage.blind) { stale = false; for (const p of prints.values()) p.draw(); }
+  if (inSight(2) && sets[2].length) { flat.visible = true; if (clock - hold.by > 2.5 && !calm()) { hold.tx = 6 + 4.1 * Math.sin(clock * .8); hold.ty = 6.4 + 4.6 * Math.sin(clock * .53 + 1); } const k = 1 - Math.exp(-dt * 10), dx = hold.tx - hold.x, dy = hold.ty - hold.y; if (Math.abs(dx) + Math.abs(dy) > .004) { hold.x += dx * k; hold.y += dy * k; if (!stage.blind) drawSpot(); } } else flat.visible = false;
   lens(dt); if (rest && clock - rest > 1.1) { rest = 0; const d = words.design; if (d.text.trim()) tries.add([d.text.trim().toUpperCase(), d.ink, d.face].join("|")); const n = people.filter((p) => p.map).length || 1, t = tries.size; $("#tally").textContent = t < 2 ? IDEAS : "You tried " + t + " ideas on " + (n === 1 ? "one person" : n + " people") + ": " + t * n + " try-⁠ons. Here it took " + n + "."; buildBig(); }
   stage.render(); return busy;
 }
-const extra = [];
+const extra = []; let stale = false;
 /** A blank shirt falls on somebody who still wears their own clothes. */
 async function dress(f) { const s = new Figure(empty.print, { landmarks: empty.landmarks }); Object.assign(s, { x: f.x, y: f.y, s: f.s * f.torso / s.torso, rz: f.rz }); Object.assign(s.to, { x: f.x, y: f.y, s: s.s, rz: f.rz }); s.z = f.z + .02; s.still = true; scene.add(s.group); extra.push(s); await s.fall(H / 100 * 1.15); f.inOwn = false; f.thump(0, 2.2); scene.remove(s.group); extra.splice(extra.indexOf(s), 1); }
 
@@ -180,10 +180,12 @@ async function start() {
   empty = { landmarks: nobody.landmarks, print: new PersonPrint(stage.gl, { photo, shirt: shirtOnly, map: nobody.map, inkTexture: words.texture }) }; prints.set("empty", empty.print);
   askAgain(); letters = new Letters({ scene, ink: design.ink }); castAll(); look(); order = orderView($("#order"), { people, design: words.design, group, printCanvas: (px) => sheet(words.design, px), picture, onGroup: (g) => { group = g; }, onPeople: (list) => { for (const p of people) if (!list.some((x) => x.id === p.id)) { forgetPerson(p.id).catch(() => {}); prints.get(p.id)?.dispose(); prints.delete(p.id); } people.splice(0, people.length, ...list.map((p) => ({ ...people.find((x) => x.id === p.id), ...p }))); for (const p of people) if (!p.sample) savePerson(p).catch(() => {}); recast(); } });
   layout(); addEventListener("resize", () => layout()); new ResizeObserver(() => { if (stage.stops && stage.stops.some((s, i) => s.height !== sections[i].offsetHeight)) layout(); }).observe($("main")); ready = true; document.body.classList.add("ready");
-  await stage.gl.compileAsync(scene, stage.camera); warm(1, 4); if (calm()) { say(first, { byHand: false }); input.value = first; for (const b of document.querySelectorAll(".who")) b.classList.add("on"); }
+  await stage.gl.compileAsync(scene, stage.camera); warm(1, 4); weak = !film && cost() > 150; if (calm()) { if (!own) { say(first, { byHand: false }); input.value = first; } for (const b of document.querySelectorAll(".who")) b.classList.add("on"); }
   // The later stops are made ready when the opening is over, or at once when somebody goes there first.
   Promise.race([calm() || scrollY ? null : opening(), new Promise((r) => addEventListener("scroll", r, { once: true }))]).then(laterStops).catch((e) => console.error(e)); if (!film) requestAnimationFrame(loop);
 }
+/** How many ms one picture takes here. Without a graphics chip it can be a second: then nothing falls or flies, it is simply there. */
+function cost() { const x = stage.gl.getContext(), draw = () => { stage.render(); x.readPixels(0, 0, 1, 1, x.RGBA, x.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now(); }, t = draw(); return draw() - t; }
 /** Draws stops that are not in sight yet once, so that arriving there does not stumble. */
 function warm(...stops) { const y = window.scrollY; big.visible = flat.visible = true; for (const k of stops) { for (const f of sets[k]) f.group.visible = true; stage.step(0, stage.stops[k].top); letters.step(0, stage.y); stage.render(); } stage.step(0, y); letters.step(0, stage.y); }
 /** The first seconds: own clothes, then the shirts fall, then the words come. */
@@ -191,9 +193,11 @@ async function opening() {
   const mine = sets[0].filter((f) => f.who.photo), rest = sets[0].filter((f) => !f.who.photo); for (const f of mine) f.inOwn = true; for (const f of rest) { f.away = true; f.lift = f.to.lift = H / 100 * 1.4; f.pose(0); } await wait(.9);
   const falls = [...mine.filter((f) => !f.bare).map((f, i) => wait(i * .12).then(() => dress(f))), ...rest.map((f, i) => wait(.22 + i * .14).then(async () => { f.away = false; await f.fall(H / 100 * 1.15); f.thump(i ? -.5 : .5, 1.6); document.querySelector('.who[data-id="' + f.who.id + '"]')?.classList.add("on"); }))]; await Promise.all(falls); await wait(.25); await type(first);
 }
-let last = 0, heavy = 0;
+let last = 0, heavy = 0, late = 0;
 function loop(t) {
-  requestAnimationFrame(loop); const took = t - last, dt = Math.min(.05, took / 1000 || 0); last = t; if (document.hidden) return; tick(dt);
+  requestAnimationFrame(loop); const took = last && t - last; last = t; if (document.hidden) return;
+  // One long frame is stretched; where every frame is long, time goes on as on the wall and the steps in between are not drawn.
+  late = took > 50 ? late + 1 : 0; let left = Math.min(late > 1 ? 1 : .05, took / 1000); for (stage.blind = true; left > .05; left -= .05) tick(.05); stage.blind = false; tick(left);
   // A slow machine gets fewer pixels rather than fewer frames.
   heavy = Math.max(0, heavy + (took > 40 && took < 2000 ? 1 : -1)); if (heavy > 30 && stage.gl.getPixelRatio() > .7) { heavy = 0; sharpest = stage.gl.getPixelRatio() * .75; stage.gl.setPixelRatio(sharpest); }
 }
