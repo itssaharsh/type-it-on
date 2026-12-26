@@ -12,15 +12,17 @@ import importlib.util  # noqa: E402
 spec = importlib.util.spec_from_file_location('api_fit', os.path.join(ROOT, 'api', 'fit.py'))
 api = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(api)
-P = os.path.join(ROOT, 'public', 'people', 'saharsh')
+def at(name):
+    """The photos as they came lie in people/, what the page shows in public/people/."""
+    return os.path.join(ROOT, 'people' if name.endswith('.jpg') else 'public/people', 'saharsh', name)
 
 
 def read(name, flag=cv2.IMREAD_COLOR):
-    return cv2.imread(os.path.join(P, name), flag)
+    return cv2.imread(at(name), flag)
 
 
 def url(name, kind):
-    with open(os.path.join(P, name), 'rb') as f:
+    with open(at(name), 'rb') as f:
         return 'data:image/%s;base64,%s' % (kind, base64.b64encode(f.read()).decode())
 
 

@@ -5,7 +5,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { pngWithDpi, withAiLabel, readAiLabel } from "../src/label.js";
 
 const TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia";
-const jpeg = readFileSync(new URL("../public/people/saharsh/clothsy.jpg", import.meta.url));
+const jpeg = readFileSync(new URL("../people/saharsh/clothsy.jpg", import.meta.url));
 
 function chunk(type, data) {
   const body = Buffer.concat([Buffer.from(type), data]);

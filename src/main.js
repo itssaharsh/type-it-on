@@ -33,12 +33,12 @@ const words = new Words(design, { calm, landed: (l) => { for (const f of chests(
   fly: (l, delay, land) => { const all = chests(); if (!all.length || !letters) return land(); let left = 1; all.forEach((f, i) => letters.fly({ c: l.c, face: faceName(l.face), to: () => spot(f, l, l.to), delay: delay * 1000, onLand: () => { if (left-- === 1) land(); } })); },
   peel: (l) => { for (const f of chests()) letters?.peel({ c: l.c, face: faceName(l.face), at: spot(f, l) }); } });
 const faceName = (f) => Object.keys(FACES).find((k) => FACES[k] === f);
-let letters = null; const sets = [[], [], [], [], []];                              // the people of each stop
+let letters = null, sharpest = 1.75; const sets = [[], [], [], [], []];                              // the people of each stop
 
 // The first person, and the shirt for everybody who is not here yet.
 async function loadPerson(id) {
   const at = "/people/" + id + "/", p = await (await fetch(at + "person.json")).json(), get = (n) => (p[n] ? bitmap(at + p[n]) : null), [clean, mask, cut, before, cutBefore] = await Promise.all(["clean", "mask", "cut", "before", "cutBefore"].map(get));
-  return { ...p, at, images: { clean: await trim(clean, cut), mask, cut, before: await trim(before, cutBefore), cutBefore } };
+  return { ...p, at, images: { clean, mask, cut, before, cutBefore } };
 }
 const prints = new Map(), printOf = (p) => prints.get(p.id) ?? prints.set(p.id, new PersonPrint(stage.gl, { photo: p.images.clean, shirt: p.images.mask, cut: p.images.cut, map: p.map, inkTexture: words.texture })).get(p.id);
 let empty = null;
@@ -52,7 +52,7 @@ function castAll() {
 
 // ---- Layout -------------------------------------------------------------------------------------------------
 function layout(now = true) {
-  W = root.clientWidth; H = innerHeight; const phone = W < 760; stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 1 : 1.75, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
+  W = root.clientWidth; H = innerHeight; const phone = W < 760; stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 1 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
   const put = (f, slot, stop, z = -.35) => { const a = stage.at(slot.x, slot.y, stop, z - (slot.back ?? 0)); f.place({ x: a.x, y: a.y, torso: slot.torso * a.k, z: z - (slot.back ?? 0), rz: slot.rz ?? 0, floor: stage.floors[stop] }, now); };
   places(line.length, W, H).forEach((s, i) => { put(sets[0][i], s, 0); const b = document.querySelector('.who[data-id="' + line[i].id + '"]'); if (b) { const half = Math.min(80, b.offsetWidth / 2); b.style.left = Math.min(W - half - 6, Math.max(half + 6, s.x)) + "px"; b.style.top = Math.max(120, s.y - s.torso * (phone ? .5 : .5) - b.offsetHeight * .5) + "px"; } });
   places(line.length, W, H, { big: 1.08 }).forEach((s, i) => put(sets[1][i], { ...s, y: s.y + H * (phone ? -.02 : .05) }, 1));
@@ -77,22 +77,27 @@ function buildBig() {
 }
 
 // ---- One try-on each: the same letter on the flat shirt and on the chest -------------------------------------
-const spotCanvas = inkCanvas(900), spotTexture = inkTexture(spotCanvas), spotOnFlat = inkTexture(spotCanvas), hold = { x: 6, y: 5, tx: 6, ty: 5, by: 0 }; let flat = new THREE.Group();
+const spotCanvas = inkCanvas(600), spotTexture = inkTexture(spotCanvas), spotOnFlat = inkTexture(spotCanvas), hold = { x: 6, y: 5, tx: 6, ty: 5, by: 0 }; let flat = new THREE.Group();
 function drawSpot() { const c = [...tidy(words.text)].find((x) => /\S/.test(x))?.toUpperCase() ?? "A", f = set(words.design, measure).face; paint(spotCanvas.getContext("2d"), f, design.ink, [{ c, x: hold.x, y: hold.y + 1.05, size: 3, a: 1 }]); spotTexture.needsUpdate = spotOnFlat.needsUpdate = true; for (const s of sets[2]) s.print.draw(); }
 $("#flat").addEventListener("pointermove", (e) => { const b = e.currentTarget.getBoundingClientRect(); hold.tx = (e.clientX - b.left) / b.width * PRINT.w; hold.ty = (e.clientY - b.top) / b.height * PRINT.h; hold.by = clock; });
 
 async function laterStops(p) {
-  const get = (n) => bitmap(p.at + n), [drawing, measured, theirs, cutTheirs, check] = await Promise.all([bitmap("/people/flat.png"), get(p.measured), get(p.clothsy.image), get(p.clothsy.cut), get(p.clothsy.sheet)]);
+  const get = (n) => bitmap(p.at + n), [drawing, worn, cutMeasured, theirs, cutTheirs, check] = await Promise.all([bitmap("/people/flat.png"), get(p.measured), get(p.cutMeasured), get(p.clothsy.image), get(p.clothsy.cut), get(p.clothsy.sheet)]);
   const map = new THREE.Texture(drawing); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true; const inch = 1600 / 42.6667, g = new THREE.PlaneGeometry(inch, inch); for (let i = 0; i < 4; i++) g.attributes.uv.setY(i, 1 - g.attributes.uv.getY(i));
   const cloth = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: .4 })); cloth.castShadow = true; cloth.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .5 });
   const over = new THREE.Mesh(new THREE.PlaneGeometry(PRINT.w, PRINT.h), new THREE.MeshBasicMaterial({ map: spotOnFlat, transparent: true, depthWrite: false })); spotOnFlat.colorSpace = THREE.SRGBColorSpace; over.material.premultipliedAlpha = true; over.position.set(0, inch / 2 - 333.33 / 42.6667 - PRINT.h / 2, .02); over.renderOrder = 3; flat.add(cloth, over); scene.add(flat);
-  sets[2] = [dressed(p, measured, spotTexture)]; const c = inkCanvas(1200); c.getContext("2d").drawImage(check, 0, 0); const d = pair(p, theirs, cutTheirs, c), r = p.clothsy.read;
+  sets[2] = [dressed(p, worn, spotTexture, cutMeasured)]; await breath(); const c = inkCanvas(1200); c.getContext("2d").drawImage(check, 0, 0); await pair(p, theirs, cutTheirs, c); const d = p.clothsy.apart, r = p.clothsy.read;
   $("#marks").textContent = p.fit.inPrintArea + " marks found on " + p.name + "’s chest. A letter lands within " + Math.max(1, Math.round(p.fit.heldOutPx / pxPerInch(sets[2][0].print) * 25.4)) + " mm.";
-  $("#gap").textContent = far(d) + " " + r.ours + " of " + r.of + " letters read on ours, " + r.theirs + " on Clothsy’s."; laterStops.d = d; drawSpot(); layout();
+  $("#gap").textContent = far(d) + " " + r.ours + " of " + r.of + " letters read on ours, " + r.theirs + " on Clothsy’s."; laterStops.d = d; drawSpot(); layout(); warm(2, 3);
 }
-const dressed = (p, photo, inkTexture, cut = p.images.cut) => { const f = new Figure(new PersonPrint(stage.gl, { photo, shirt: p.images.mask, cut, map: p.map, inkTexture }), { landmarks: p.landmarks }); scene.add(f.group); return f; };
+const breath = () => new Promise((r) => setTimeout(r));      // lets the page draw between two heavy steps
+const dressed = (p, photo, inkTexture, cut = p.images.cut) => { const f = new Figure(new PersonPrint(stage.gl, { photo, shirt: p.images.mask, cut, map: p.map, inkTexture }), { landmarks: p.landmarks }); f.group.visible = false; scene.add(f.group); return f; };
 /** Our picture and Clothsy's own beside each other, and how far apart their words sit. */
-function pair(p, theirs, cut, words) { for (const f of sets[3]) { scene.remove(f.group); f.print.dispose(); } sets[3] = [dressed(p, p.images.clean, inkTexture(words)), dressed(p, theirs, inkTexture(inkCanvas(8)), cut)]; for (const f of sets[3]) f.still = true; return apart(sets[3][0].print, sets[3][1].print, words); }
+async function pair(p, theirs, cut, words) {
+  const two = []; two.push(dressed(p, p.images.clean, inkTexture(words))); await breath(); two.push(dressed(p, theirs, null, cut)); await breath(); for (const f of two) f.still = true;
+  for (const f of sets[3]) { scene.remove(f.group); f.print.dispose(); } sets[3] = two; two.words = words;
+}
+const measured = () => apart(sets[3][0].print, sets[3][1].print, sets[3].words);
 const far = (d) => (d.same < SAME ? "Clothsy drew something else here, so there is nothing to measure." : "The words sit " + Math.round(d.mm) + " mm apart.");
 
 // Clothsy draws your own words on you.
@@ -105,7 +110,7 @@ go.addEventListener("click", async () => {
   try {
     if (!(await isOpen())) return tell("Clothsy’s fitting room is closed right now. This pair is a saved one.");
     const theirs = await drawnByClothsy(p, design), seen = await findPerson(theirs); if (seen.count !== 1) throw Error("The picture came back without a clear person in it."); const cut = await createImageBitmap(await maskPng(seen.person, seen.w, seen.h));
-    const d = pair(p, await trim(theirs, cut), cut, sheet(design, 1200)); $("#gap").textContent = far(d); drawn = now; layout(); tell("That is Clothsy’s own picture of " + p.name + ".");
+    await pair(p, await trim(theirs, cut), cut, sheet(design, 1200)); const d = measured(); $("#gap").textContent = far(d); drawn = now; layout(); tell("That is Clothsy’s own picture of " + p.name + ".");
   } catch (e) { tell(e.message, "Try again"); } finally { drawing = false; }
 });
 
@@ -160,15 +165,23 @@ async function start() {
   empty = { landmarks: saharsh.landmarks, print: new PersonPrint(stage.gl, { photo, shirt: shirtOnly, map: saharsh.map, inkTexture: words.texture }) }; prints.set("empty", empty.print);
   askAgain(); letters = new Letters({ scene, ink: design.ink }); castAll(); look(); order = orderView($("#order"), { people, design: words.design, group, printCanvas: (px) => sheet(words.design, px), picture, onGroup: (g) => { group = g; }, onPeople: (list) => { for (const p of people) if (!list.some((x) => x.id === p.id)) { forgetPerson(p.id).catch(() => {}); prints.get(p.id)?.dispose(); prints.delete(p.id); } people.splice(0, people.length, ...list.map((p) => ({ ...people.find((x) => x.id === p.id), ...p }))); for (const p of people) if (p.id !== saharsh.id) savePerson(p).catch(() => {}); recast(); } });
   layout(); addEventListener("resize", () => layout()); new ResizeObserver(() => { if (stage.stops && stage.stops.some((s, i) => s.height !== sections[i].offsetHeight)) layout(); }).observe($("main")); ready = true; document.body.classList.add("ready");
-  if (calm()) { say(first, { byHand: false }); input.value = first; for (const b of document.querySelectorAll(".who")) b.classList.add("on"); } else opening();
-  laterStops(saharsh).catch((e) => console.error(e)); if (!film) requestAnimationFrame(loop);
+  await stage.gl.compileAsync(scene, stage.camera); warm(1, 4); if (calm()) { say(first, { byHand: false }); input.value = first; for (const b of document.querySelectorAll(".who")) b.classList.add("on"); }
+  // The later stops are made ready when the opening is over, or at once when somebody goes there first.
+  Promise.race([calm() || scrollY ? null : opening(), new Promise((r) => addEventListener("scroll", r, { once: true }))]).then(() => laterStops(saharsh)).catch((e) => console.error(e)); if (!film) requestAnimationFrame(loop);
 }
+/** Draws stops that are not in sight yet once, so that arriving there does not stumble. */
+function warm(...stops) { const y = window.scrollY; big.visible = flat.visible = true; for (const k of stops) { for (const f of sets[k]) f.group.visible = true; stage.step(0, stage.stops[k].top); letters.step(0, stage.y); stage.render(); } stage.step(0, y); letters.step(0, stage.y); }
 /** The first seconds: own clothes, then the shirts fall, then the words come. */
 async function opening() {
   const mine = sets[0].filter((f) => f.who.photo), rest = sets[0].filter((f) => !f.who.photo); for (const f of mine) f.inOwn = true; for (const f of rest) { f.away = true; f.lift = f.to.lift = H / 100 * 1.4; f.pose(0); } await wait(.9);
   const falls = [...mine.map((f, i) => wait(i * .12).then(() => dress(f))), ...rest.map((f, i) => wait(.22 + i * .14).then(async () => { f.away = false; await f.fall(H / 100 * 1.15); f.thump(i ? -.5 : .5, 1.6); document.querySelector('.who[data-id="' + f.who.id + '"]')?.classList.add("on"); }))]; await Promise.all(falls); await wait(.25); await type(first);
 }
-let last = 0; function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (!document.hidden) tick(dt); }
+let last = 0, heavy = 0;
+function loop(t) {
+  requestAnimationFrame(loop); const took = t - last, dt = Math.min(.05, took / 1000 || 0); last = t; if (document.hidden) return; tick(dt);
+  // A slow machine gets fewer pixels rather than fewer frames.
+  heavy = Math.max(0, heavy + (took > 40 && took < 2000 ? 1 : -1)); if (heavy > 30 && stage.gl.getPixelRatio() > .7) { heavy = 0; sharpest = stage.gl.getPixelRatio() * .75; stage.gl.setPixelRatio(sharpest); }
+}
 /** For the film and for tests: time goes on only when it is told to. */
-window.tio = { tick, get ready() { return ready; }, get busy() { return words.dirty; }, stage, sets, words, say, ink, people, info: () => stage.gl.info.render, gap: () => laterStops.d };
+window.tio = { tick, get ready() { return ready; }, get busy() { return words.dirty; }, stage, sets, words, say, ink, people, info: () => stage.gl.info.render, gap: () => laterStops.d, measured };
 start().catch((e) => { console.error(e); document.body.classList.add("plain"); });

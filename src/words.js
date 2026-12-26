@@ -12,7 +12,7 @@ export function sheet(design, px) { const c = inkCanvas(px), laid = set(design, 
 let ids = 0;
 export class Words {
   /** fly(letter, delay, land) sends a letter to every chest and calls land when it is there; peel(letter) throws one off; landed(letter) makes the people give. */
-  constructor(design, { fly, peel, landed, calm }) { this.design = { ...design, text: "" }; Object.assign(this, { fly, peel, landed, calm }); this.canvas = inkCanvas(1200); this.context = this.canvas.getContext("2d"); this.texture = inkTexture(this.canvas); this.live = []; this.chain = []; this.dirty = true; }
+  constructor(design, { fly, peel, landed, calm }) { this.design = { ...design, text: "" }; Object.assign(this, { fly, peel, landed, calm }); this.canvas = inkCanvas(800); this.context = this.canvas.getContext("2d"); this.texture = inkTexture(this.canvas); this.live = []; this.chain = []; this.dirty = true; }
   /** Every change of the words goes through here; letters that stay keep their life. */
   change(next) {
     const now = split(tidy(next.text).toUpperCase()), was = this.chain, design = { ...this.design, ...next }, laid = set(design, measure); let a = 0, b = 0;

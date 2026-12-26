@@ -15,7 +15,7 @@ export function shiftOf(a, b, w, h, reach = 24) {
 }
 /** Where a sheet has words, in inches: [left, top, right, bottom]. */
 function wordsOn(sheet) {
-  const c = document.createElement("canvas"); c.width = 120; c.height = 150; const x = c.getContext("2d"); x.drawImage(sheet, 0, 0, 120, 150); const d = x.getImageData(0, 0, 120, 150).data, b = [120, 150, 0, 0];
+  const c = document.createElement("canvas"); c.width = 120; c.height = 150; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(sheet, 0, 0, 120, 150); const d = x.getImageData(0, 0, 120, 150).data, b = [120, 150, 0, 0];
   for (let i = 0; i < 18000; i++) if (d[i * 4 + 3] > 40) { const u = i % 120, v = (i / 120) | 0; b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u + 1); b[3] = Math.max(b[3], v + 1); } return b.map((v) => v / 10);
 }
 /** From here on two pictures show the same words. 48 wrong prints agreed .11 to .30, Clothsy's real one .72, moved and smaller copies .69 to .71. */

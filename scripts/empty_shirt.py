@@ -4,7 +4,7 @@ import cv2, numpy as np
 
 src, out = sys.argv[1:3]
 S = 2
-im = cv2.imread(src + '/clean.jpg'); m = cv2.imread(src + '/mask.png', 0); p = json.load(open(src + '/person.json'))
+im = cv2.imread(src.replace('public/', '') + '/clean.jpg'); m = cv2.imread(src + '/mask.png', 0); p = json.load(open(src + '/person.json'))
 h, w = m.shape
 im = cv2.resize(im, None, fx=S, fy=S, interpolation=cv2.INTER_CUBIC); m = cv2.resize(m, None, fx=S, fy=S, interpolation=cv2.INTER_CUBIC)
 n, lab, st, _ = cv2.connectedComponentsWithStats((m > 127).astype(np.uint8))

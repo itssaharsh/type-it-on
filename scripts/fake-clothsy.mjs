@@ -1,11 +1,11 @@
 // node scripts/fake-clothsy.mjs [port]: stands in for the try-on service, so that tests cost no credit.
-// It answers the measuring shirt with public/people/saharsh/measured.jpg and a finished design with clothsy.jpg. Use: CLOTHSY_BASE=http://127.0.0.1:8499 CLOTHSY_API_KEY=fake LIVE=on node scripts/dev.mjs
+// It answers the measuring shirt with people/saharsh/measured.jpg and a finished design with clothsy.jpg. Use: CLOTHSY_BASE=http://127.0.0.1:8499 CLOTHSY_API_KEY=fake LIVE=on node scripts/dev.mjs
 // SECONDS_EACH: how long a try-on takes (4). CREDITS (13). ANSWER: ok, reject (two people in the photo) or fail.
 import http from "node:http";
 import { readFileSync } from "node:fs";
 
 const port = Number(process.argv[2] || 8499), { SECONDS_EACH = 4, CREDITS = 13, ANSWER = "ok" } = process.env;
-const saved = (name) => readFileSync(new URL("../public/people/saharsh/" + name, import.meta.url)), pictures = { measuring: saved("measured.jpg"), design: saved("clothsy.jpg") };
+const saved = (name) => readFileSync(new URL("../people/saharsh/" + name, import.meta.url)), pictures = { measuring: saved("measured.jpg"), design: saved("clothsy.jpg") };
 const jobs = new Map(); // idempotency key -> {id, ready}
 let credits = Number(CREDITS), images = 0;
 
