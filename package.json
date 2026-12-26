@@ -1,0 +1,27 @@
+{
+  "name": "type-it-on",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --splitting --format=esm --outdir=public/js",
+    "dev": "npm run build && node scripts/dev.mjs",
+    "test": "node --test \"test/*.test.js\" && python3 -m unittest discover -s test -p \"test_*.py\""
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/anybody": "^6.0.0",
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/baloo-2": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource-variable/sofia-sans-extra-condensed": "^6.0.0",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "delaunator": "^5.1.0",
+    "three": "^0.188.0"
+  }
+}

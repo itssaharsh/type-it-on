@@ -1,0 +1,59 @@
+{
+  "framework": null,
+  "regions": [
+    "bom1"
+  ],
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/fit.py": {
+      "maxDuration": 60,
+      "includeFiles": "lib/**",
+      "excludeFiles": "{public,node_modules,test,design,src,scripts}/**"
+    },
+    "api/tryon.js": {
+      "maxDuration": 30,
+      "includeFiles": "lib/measuring-shirt.png"
+    },
+    "api/open.js": {
+      "maxDuration": 30
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/font/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/people/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    }
+  ]
+}
