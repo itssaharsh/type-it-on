@@ -22,8 +22,8 @@ test("CSV: BOM, quoting, line breaks, Hindi, formulas", () => {
 });
 
 test("hash: round trip without any person", () => {
-  const hash = shareHash({ ...design, people: [{ name: "Saharsh" }] }, "Trek club & co");
-  assert.ok(hash.startsWith("#") && !hash.includes("Saharsh"));
+  const hash = shareHash({ ...design, people: [{ name: "Raj" }] }, "Trek club & co");
+  assert.ok(hash.startsWith("#") && !hash.includes("Raj"));
   const { widthIn, ...sent } = design;
   assert.deepEqual(readHash(hash), { design: sent, group: "Trek club & co" });
 });

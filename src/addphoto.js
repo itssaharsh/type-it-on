@@ -98,7 +98,7 @@ export function openAddPhoto({ name = "" } = {}) {
   async function emptyShirt() {
     const shirt = new Image();
     shirt.src = "/people/empty.png";
-    await shirt.decode().then(() => { if (!me.firstChild) standIn(me, shirt, { landmarks: [[434.5, 461.5], [212.9, 468.2], [383.5, 788.7], [260, 790.5]], w: 546, h: 1344 }); }, () => {});
+    await Promise.all([fetch("/people/empty.json").then((r) => r.json()), shirt.decode()]).then(([{ landmarks, photo: [w, h] }]) => { if (!me.firstChild) standIn(me, shirt, { landmarks, w, h }); }, () => {});
   }
 
   async function begin() {
@@ -210,7 +210,7 @@ export function openAddPhoto({ name = "" } = {}) {
       busy = false;
       ask.hidden = true;
       live.textContent = "Ready. " + fit.points + " marks found.";
-      show("How do I look?", say(fit.points + " marks found. Every word you type now lands on this shirt."), button("Join the others", () => finish(person)), say("AI try-on, made with Clothsy from a real photo.", "ap-small"));
+      show("How do I look?", say(fit.points + " marks found. Every word you type now lands on this shirt."), button("Join the others", () => finish(person)), say("AI-generated try-on, made with Clothsy.", "ap-small"));
     } catch (e) { failed(e, () => dress(shot)); } finally { clearTimeout(second); me.classList.remove("ap-busy"); }
   }
 

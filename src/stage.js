@@ -21,7 +21,7 @@ export class Stage {
   view(W, H, stops, dpr) {
     Object.assign(this, { W, H, stops }); this.D = H / 200 / Math.tan(RAD); this.gl.setPixelRatio(dpr); this.gl.setSize(W, H, false); this.camera.aspect = W / H; this.camera.far = this.D + 12; this.camera.near = Math.max(.5, this.D - 14); this.camera.updateProjectionMatrix();
     const last = stops[stops.length - 1], deep = (last.top + last.height) / 100; this.wall.scale.set(W / 100 * 1.6 + 6, deep + H / 50, 1); this.wall.position.y = -deep / 2 + H / 200;
-    this.floors = stops.map((s) => H / 200 - (s.top + s.height) / 100); for (const m of this.tapes) { this.scene.remove(m); m.geometry.dispose(); m.userData.front.map.dispose(); m.userData.front.dispose(); }
+    this.floors = stops.map((s) => (s.height ? H / 200 - (s.top + s.height) / 100 : -1e4)); for (const m of this.tapes) { this.scene.remove(m); m.geometry.dispose(); m.userData.front.map.dispose(); m.userData.front.dispose(); }
     // Each heap lies on a shelf: a woven tape in front, dark felt below.
     this.tapes = this.floors.map((y) => { const w = W / 100 * 1.5 + 4, map = this.tapeMap.clone(); map.repeat.set(w / .52, 1); map.needsUpdate = true; const front = new THREE.MeshStandardMaterial({ map, roughness: .9 }), m = new THREE.Mesh(new THREE.BoxGeometry(w, .26, 5.75), [this.under, this.under, this.under, this.under, front, this.under]); m.position.set(0, y - .13, -.525); m.receiveShadow = true; m.userData.front = front; this.scene.add(m); return m; });
     this.tops.value = this.floors.slice(0, 5); while (this.tops.value.length < 5) this.tops.value.push(-1e4);

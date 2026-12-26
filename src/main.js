@@ -5,10 +5,10 @@ import { FACES, INKS, set, tidy, PRINT, letters as split, paint } from "./type.j
 import { PersonPrint } from "./print.js";
 import { Figure } from "./figure.js";
 import { Stage } from "./stage.js";
-import { lineUp, places } from "./cast.js";
+import { lineUp, places, shirtFirst } from "./cast.js";
 import { Words, measure, sheet, inkTexture, inkCanvas } from "./words.js";
 import { apart, inch as pxPerInch, SAME } from "./compare.js";
-import { drawnByClothsy, isOpen } from "./check.js";
+import { drawnByClothsy, garment, isOpen } from "./check.js";
 import { look as findPerson, maskPng, trim } from "./vision.js";
 import { savedPeople, savePerson, forgetPerson } from "./people.js";
 import { orderView } from "./order-view.js";
@@ -27,7 +27,7 @@ const people = []; let line = [], scroll = 0, W = 0, H = 0, tries = new Set(), r
 
 // Letters go to every chest in sight.
 const inSight = (stop) => { const s = stage.stops?.[stop] ?? { top: 0, height: H }; return scroll > s.top - H * .8 && scroll < s.top + s.height - H * .2; };
-const chests = () => [0, 1, 4].filter(inSight).flatMap((k) => sets[k]).filter((f) => !f.away);
+const chests = () => [0, 1, 4].filter(inSight).flatMap((k) => sets[k]).filter((f) => !f.away && !f.bare);
 const spot = (f, l) => { const p = f.where(l.x, l.y); return { x: p.x, y: p.y, z: p.z, rz: p.rz, wide: p.wide, size: l.size * p.inch }; };
 const words = new Words(design, { calm, landed: (l) => { for (const f of chests()) f.thump((l.x - 6) / 6, .5); },
   fly: (l, delay, land) => { const all = chests(); if (!all.length || !letters) return land(); let left = 1; all.forEach((f, i) => letters.fly({ c: l.c, face: faceName(l.face), to: () => spot(f, l), delay: delay * 1000, onLand: () => { if (left-- === 1) land(); } })); },
@@ -35,31 +35,33 @@ const words = new Words(design, { calm, landed: (l) => { for (const f of chests(
 const faceName = (f) => Object.keys(FACES).find((k) => FACES[k] === f);
 let letters = null, sharpest = 1.75; const sets = [[], [], [], [], []];                              // the people of each stop
 
-// The first person, and the shirt for everybody who is not here yet.
+// The sample people, and the shirt for everybody who is not here yet.
+const SAMPLES = ["raj", "joey", "harsh", "jem"], SHOWN = "joey";   // the measuring stop shows one of them
 async function loadPerson(id) {
   const at = "/people/" + id + "/", p = await (await fetch(at + "person.json")).json(), get = (n) => (p[n] ? bitmap(at + p[n]) : null), [clean, mask, cut, before, cutBefore] = await Promise.all(["clean", "mask", "cut", "before", "cutBefore"].map(get));
   return { ...p, at, images: { clean, mask, cut, before, cutBefore } };
 }
-const prints = new Map(), printOf = (p) => prints.get(p.id) ?? prints.set(p.id, new PersonPrint(stage.gl, { photo: p.images.clean, shirt: p.images.mask, cut: p.images.cut, map: p.map, inkTexture: words.texture })).get(p.id);
+const prints = new Map(), printOf = (p) => prints.get(p.id) ?? prints.set(p.id, new PersonPrint(stage.gl, p.map ? { photo: p.images.clean, shirt: p.images.mask, cut: p.images.cut, map: p.map, inkTexture: words.texture } : { photo: p.images.before, cut: p.images.cutBefore, map: corners(p.images.before) })).get(p.id);
+const corners = ({ width: w, height: h }) => ({ cols: 2, rows: 2, pts: [[0, 0], [w, 0], [0, h], [w, h]] });   // no words on somebody's own clothes
 let empty = null;
-const figureOf = (p) => p.map ? new Figure(printOf(p), { landmarks: p.landmarks, own: p.images.before && p.images.cutBefore ? { photo: p.images.before, cut: p.images.cutBefore } : null }) : new Figure(empty.print, { landmarks: empty.landmarks });
+const figureOf = (p) => p.map ? new Figure(printOf(p), { landmarks: p.landmarks, own: p.images.before && p.images.cutBefore ? { photo: p.images.before, cut: p.images.cutBefore } : null }) : p.images ? Object.assign(new Figure(printOf(p), { landmarks: p.landmarks }), { bare: true }) : new Figure(empty.print, { landmarks: empty.landmarks });
 
+let narrow = false;
 function castAll() {
-  line = lineUp(people); for (const k of [0, 1, 4]) { for (const f of sets[k]) scene.remove(f.group); sets[k] = line.map((a) => { const p = people.find((x) => x.id === a.id), f = figureOf(a.photo ? p : {}); f.who = a; scene.add(f.group); return f; }); }
+  line = lineUp(people, { narrow: (narrow = root.clientWidth < 760) }); for (const k of [0, 1, 4]) { for (const f of sets[k]) scene.remove(f.group); sets[k] = line.map((a) => { const p = people.find((x) => x.id === a.id), f = figureOf(a.photo ? p : {}); f.who = a; scene.add(f.group); return f; }); }
   const box = $("#who"); box.replaceChildren(...line.filter((a) => !a.photo).map((a) => { const b = document.createElement("button"); b.type = "button"; b.className = "who"; b.dataset.id = a.id; b.append(a.ask ?? a.name); const s = document.createElement("small"); s.textContent = "Add a photo"; b.append(s); b.addEventListener("click", () => addPhoto(a.ask ? "" : a.name)); return b; }));
-  const names = people.filter((p) => p.map).map((p) => p.name); $("#note").textContent = names.join(" and ") + (names.length > 1 ? " are" : " is") + " real. The shirt is an AI try-on by Clothsy.";
 }
 
 // ---- Layout -------------------------------------------------------------------------------------------------
 function layout(now = true) {
-  W = root.clientWidth; H = innerHeight; const phone = W < 760; stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 2 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
+  W = root.clientWidth; H = innerHeight; const phone = W < 760; if (phone !== narrow && sets[0].length) castAll(); stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 2 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
   const put = (f, slot, stop, z = -.35) => { const a = stage.at(slot.x, slot.y, stop, z - (slot.back ?? 0)); f.place({ x: a.x, y: a.y, torso: slot.torso * a.k, z: z - (slot.back ?? 0), rz: slot.rz ?? 0, floor: stage.floors[stop] }, now); };
-  places(line.length, W, H).forEach((s, i) => { put(sets[0][i], s, 0); const b = document.querySelector('.who[data-id="' + line[i].id + '"]'); if (b) { const half = Math.min(80, b.offsetWidth / 2); b.style.left = Math.min(W - half - 6, Math.max(half + 6, s.x)) + "px"; b.style.top = Math.max(120, s.y - s.torso * (phone ? .5 : .5) - b.offsetHeight * .5) + "px"; } });
-  places(line.length, W, H, { big: 1.08 }).forEach((s, i) => put(sets[1][i], { ...s, y: s.y + H * (phone ? -.02 : .05) }, 1));
+  const lead = shirtFirst(people); places(line.length, W, H, { lead }).forEach((s, i) => { put(sets[0][i], s, 0); const b = document.querySelector('.who[data-id="' + line[i].id + '"]'); if (b) { b.hidden = phone && lead; const half = Math.min(80, b.offsetWidth / 2); b.style.left = Math.min(W - half - 6, Math.max(half + 6, s.x)) + "px"; b.style.top = Math.max(120, s.y - s.torso * (lead ? .24 : .5) - b.offsetHeight * .5) + "px"; } });
+  places(line.length, W, H, { big: 1.08, lead }).forEach((s, i) => put(sets[1][i], { ...s, y: s.y + H * (phone ? -.02 : .05) }, 1));
   const u = Math.min(H / 900, W / 1300), last = sections[4], foot = last.offsetHeight, room = parseFloat(getComputedStyle(last).paddingBottom);
-  places(line.length, W, room * 1.12, { big: phone ? .66 : 1 }).forEach((s, i) => put(sets[4][i], { ...s, y: s.y + foot - room * 1.12 - (phone ? 88 : 70) }, 4));
+  places(line.length, W, room * 1.12, { big: !phone ? 1 : line.length > 3 ? 1.15 : .66, lead }).forEach((s, i) => put(sets[4][i], { ...s, y: s.y + foot - room * 1.12 - (!phone ? 70 : line.length > 3 ? 50 : 88) }, 4));
   if (sets[2].length) { const s = phone ? { x: W * .755, y: H * .56, torso: W * .56 } : { x: W * .81, y: H * .985 - 420 * u, torso: 420 * u }; put(sets[2][0], s, 2); const px = phone ? W * .0155 : 16 * u, x = phone ? W * .245 : W * .482, y = phone ? H * .6 : H * .56, a = stage.at(x, y, 2, -.2); flat.position.set(a.x, a.y, -.2); flat.scale.setScalar(px * a.k); const el = $("#flat"); Object.assign(el.style, { left: x - 6 * px + "px", top: y + (333.33 / 42.667 - 18.75) * px + "px", width: 12 * px + "px", height: 15 * px + "px" }); }
-  if (sets[3].length) { const t = phone ? W * .6 : 385 * u, y = H * (phone ? .87 : .96) - t; sets[3].forEach((f, i) => { const x = W * (phone ? [.27, .75][i] : [.55, .835][i]); put(f, { x, y, torso: t }, 3); const el = $(i ? ".under.theirs" : ".under.ours"); el.style.left = x + "px"; el.style.top = y + t * (phone ? .6 : .66) + "px"; }); }
+  if (sets[3].length) { const t = phone ? W * .54 : 385 * u, y = H * (phone ? .87 : .96) - t; sets[3].forEach((f, i) => { const x = W * (phone ? [.27, .75][i] : [.55, .835][i]); put(f, { x, y, torso: t }, 3); const el = $(i ? ".under.theirs" : ".under.ours"); el.style.left = x + "px"; el.style.top = y + t * (phone ? .6 : .66) + "px"; }); }
   buildBig();
 }
 
@@ -81,14 +83,20 @@ const spotCanvas = inkCanvas(600), spotTexture = inkTexture(spotCanvas), spotOnF
 function drawSpot() { const c = [...tidy(words.text)].find((x) => /\S/.test(x))?.toUpperCase() ?? "A", f = set(words.design, measure).face; const x = spotCanvas.getContext("2d"), n = 50; paint(x, f, "#ffffff", [{ c, x: hold.x, y: hold.y + 1.05, size: 3, a: 1 }]); x.save(); x.globalCompositeOperation = "destination-over"; x.beginPath(); x.arc(hold.x * n, hold.y * n, 1.8 * n, 0, 7); x.fillStyle = design.ink; x.fill(); x.restore(); spotTexture.needsUpdate = spotOnFlat.needsUpdate = true; for (const s of sets[2]) s.print.draw(); }
 $("#flat").addEventListener("pointermove", (e) => { const b = e.currentTarget.getBoundingClientRect(); hold.tx = (e.clientX - b.left) / b.width * PRINT.w; hold.ty = (e.clientY - b.top) / b.height * PRINT.h; hold.by = clock; });
 
-async function laterStops(p) {
-  const get = (n) => bitmap(p.at + n), [drawing, worn, cutMeasured, theirs, cutTheirs, check] = await Promise.all([bitmap("/people/flat.png"), get(p.measured), get(p.cutMeasured), get(p.clothsy.image), get(p.clothsy.cut), get(p.clothsy.sheet)]);
+async function laterStops() {
+  const p = people.find((x) => x.id === SHOWN) ?? people.find((x) => x.sample); if (!p?.map) return; const [drawing, worn, cutMeasured] = await Promise.all([bitmap("/people/flat.png"), bitmap(p.at + p.measured), bitmap(p.at + p.cutMeasured)]);
   const map = new THREE.Texture(drawing); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true; const inch = 1600 / 42.6667, g = new THREE.PlaneGeometry(inch, inch); for (let i = 0; i < 4; i++) g.attributes.uv.setY(i, 1 - g.attributes.uv.getY(i));
   const cloth = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: .4 })); cloth.castShadow = true; cloth.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .5 });
   const over = new THREE.Mesh(new THREE.PlaneGeometry(PRINT.w, PRINT.h), new THREE.MeshBasicMaterial({ map: spotOnFlat, transparent: true, depthWrite: false })); spotOnFlat.colorSpace = THREE.SRGBColorSpace; over.material.premultipliedAlpha = true; over.position.set(0, inch / 2 - 333.33 / 42.6667 - PRINT.h / 2, .02); over.renderOrder = 3; flat.add(cloth, over); scene.add(flat);
-  sets[2] = [dressed(p, worn, spotTexture, cutMeasured)]; await breath(); const c = inkCanvas(1200); c.getContext("2d").drawImage(check, 0, 0); await pair(p, theirs, cutTheirs, c); const d = p.clothsy.apart;
+  sets[2] = [dressed(p, worn, spotTexture, cutMeasured)]; drawSpot(); await breath();
   $("#marks").textContent = p.fit.inPrintArea + " marks found on " + p.name + "’s chest. Hide one, and we guess its place to about " + Math.max(1, Math.round(p.fit.heldOutPx / pxPerInch(sets[2][0].print) * 25.4)) + " mm.";
-  $("#gap").textContent = far(d); laterStops.d = d; drawSpot(); layout(); warm(2, 3);
+  // One name for each picture Clothsy has made of the finished words.
+  const seen = people.filter((x) => x.sample && x.clothsy); $("#pairs").replaceChildren(...seen.map((x) => { const b = document.createElement("button"); b.type = "button"; b.textContent = x.name; b.dataset.id = x.id; b.addEventListener("click", () => showPair(x)); return b; })); if (seen.length) await showPair(seen.includes(p) ? p : seen[0]); laterStops.done = true; layout(); warm(2, 3);
+}
+/** Clothsy's saved picture of one of the sample people, beside ours with the same words. */
+async function showPair(p) {
+  const [theirs, cut] = await Promise.all([p.clothsy.image, p.clothsy.cut].map((n) => bitmap(p.at + n))); await pair(p, theirs, cut, sheet({ scale: 1, dx: 0, dy: 0, ...p.clothsy.design }, 1200));
+  $("#gap").textContent = far(p.clothsy.apart ?? measured()); for (const b of $("#pairs").children) b.ariaPressed = String(b.dataset.id === p.id); layout();
 }
 const breath = () => new Promise((r) => setTimeout(r));      // lets the page draw between two heavy steps
 const dressed = (p, photo, inkTexture, cut = p.images.cut) => { const f = new Figure(new PersonPrint(stage.gl, { photo, shirt: p.images.mask, cut, map: p.map, inkTexture }), { landmarks: p.landmarks }); f.group.visible = false; scene.add(f.group); return f; };
@@ -108,9 +116,9 @@ function askAgain() { if (drawing || (drawn && drawn === nowOn())) return; const
 go.addEventListener("click", async () => {
   const p = mine(); if (!p) return addPhoto(""); if (!words.text.trim()) return tell("Type some words first.", "Ask Clothsy"); const design = { ...words.design }, now = nowOn(); drawing = true; tell("Clothsy is drawing. About 20 seconds.");
   try {
-    if (!(await isOpen())) return tell("Clothsy’s fitting room is closed right now. This pair is a saved one.");
+    if (!(await isOpen())) return tell("Clothsy’s fitting room is closed right now. This pair was made before.");
     const theirs = await drawnByClothsy(p, design), seen = await findPerson(theirs); if (seen.count !== 1) throw Error("The picture came back without a clear person in it."); const cut = await createImageBitmap(await maskPng(seen.person, seen.w, seen.h));
-    await pair(p, await trim(theirs, cut), cut, sheet(design, 1200)); const d = measured(); $("#gap").textContent = far(d); drawn = now; layout(); tell("That is Clothsy’s own picture of " + p.name + ".");
+    await pair(p, await trim(theirs, cut), cut, sheet(design, 1200)); const d = measured(); $("#gap").textContent = far(d); for (const b of $("#pairs").children) b.ariaPressed = "false"; drawn = now; layout(); tell("That is Clothsy’s own picture of " + p.name + ".");
   } catch (e) { tell(e.message, "Try again"); } finally { drawing = false; }
 });
 
@@ -124,11 +132,12 @@ addEventListener("pointermove", (e) => { stage.look.x = (e.clientX / W - .5) * .
 
 // ---- Typing, colour, face -------------------------------------------------------------------------------------
 function say(text, { byHand = true } = {}) { if (byHand) own = true; design.text = tidy(text); words.change({ text }); rest = clock; askAgain(); order?.update({ people, design: words.design, group }); }
-input.addEventListener("input", () => say(input.value)); input.addEventListener("focus", () => { if (!own) { own = true; input.select(); } });
+// Words that nobody typed by hand are picked as a whole, so that typing replaces them. The click itself would undo that, so it comes after.
+let typed = false; input.addEventListener("input", () => { typed = true; say(input.value); }); input.addEventListener("focus", () => { own = true; if (!typed) setTimeout(() => input.select()); });
 // Nobody has to find the field first: any letter starts it.
-addEventListener("keydown", (e) => { if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement === document.body && (inSight(0) || inSight(1))) input.focus({ preventScroll: true }); });
+addEventListener("keydown", (e) => { if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement === document.body && (inSight(0) || inSight(1))) { input.focus({ preventScroll: true }); if (!typed) input.select(); } });
 $("#words").addEventListener("submit", (e) => { e.preventDefault(); input.blur(); });
-for (const b of document.querySelectorAll(".try")) b.addEventListener("click", () => { const t = b.textContent, was = tidy(input.value); own = true; input.value = t; say(t); b.textContent = was.trim() || START; });
+for (const b of document.querySelectorAll(".try")) b.addEventListener("click", () => { const t = b.textContent, was = tidy(input.value); own = true; typed = false; input.value = t; say(t); b.textContent = was.trim() || START; });
 async function type(text, pace = .075) { for (const c of split(text)) { if (own) return; input.value += c; say(input.value, { byHand: false }); await wait(pace * (c === " " ? 1.6 : 1)); } }
 function look() {
   const box = $("#look"), set1 = document.createElement("fieldset"), set2 = document.createElement("fieldset"); set1.className = "ink"; set2.className = "face"; set1.innerHTML = '<legend class="skip">Ink</legend>'; set2.innerHTML = '<legend class="skip">Letters</legend>';
@@ -164,20 +173,23 @@ async function dress(f) { const s = new Figure(empty.print, { landmarks: empty.l
 
 $("#tally").textContent = IDEAS;
 async function start() {
-  const saharsh = await loadPerson("saharsh"), [photo] = await Promise.all([bitmap("/people/empty.png"), fontsReady]); const shirtOnly = await bitmap("/people/empty-mask.png"); people.push(saharsh); for (const p of await savedPeople()) await (p.map ? adopt(p) : Promise.resolve()).then(() => people.push(p), () => {});
-  empty = { landmarks: saharsh.landmarks, print: new PersonPrint(stage.gl, { photo, shirt: shirtOnly, map: saharsh.map, inkTexture: words.texture }) }; prints.set("empty", empty.print);
-  askAgain(); letters = new Letters({ scene, ink: design.ink }); castAll(); look(); order = orderView($("#order"), { people, design: words.design, group, printCanvas: (px) => sheet(words.design, px), picture, onGroup: (g) => { group = g; }, onPeople: (list) => { for (const p of people) if (!list.some((x) => x.id === p.id)) { forgetPerson(p.id).catch(() => {}); prints.get(p.id)?.dispose(); prints.delete(p.id); } people.splice(0, people.length, ...list.map((p) => ({ ...people.find((x) => x.id === p.id), ...p }))); for (const p of people) if (p.id !== saharsh.id) savePerson(p).catch(() => {}); recast(); } });
+  const [photo, shirtOnly, nobody, samples] = await Promise.all([bitmap("/people/empty.png"), bitmap("/people/empty-mask.png"), fetch("/people/empty.json").then((r) => r.json()), Promise.all(SAMPLES.map(loadPerson)), fontsReady]); people.push(...samples);
+  // A stop is shown when there is a picture for it.
+  for (const [id, on] of [["once", samples.some((p) => p.map)], ["check", samples.some((p) => p.clothsy)]]) { $("#" + id).classList.toggle("later", !on); $('nav [href="#' + id + '"]').hidden = !on; } $(".note").hidden = shirtFirst(people);
+  for (const p of await savedPeople()) await (p.map ? adopt(p) : Promise.resolve()).then(() => people.push(p), () => {});
+  empty = { landmarks: nobody.landmarks, print: new PersonPrint(stage.gl, { photo, shirt: shirtOnly, map: nobody.map, inkTexture: words.texture }) }; prints.set("empty", empty.print);
+  askAgain(); letters = new Letters({ scene, ink: design.ink }); castAll(); look(); order = orderView($("#order"), { people, design: words.design, group, printCanvas: (px) => sheet(words.design, px), picture, onGroup: (g) => { group = g; }, onPeople: (list) => { for (const p of people) if (!list.some((x) => x.id === p.id)) { forgetPerson(p.id).catch(() => {}); prints.get(p.id)?.dispose(); prints.delete(p.id); } people.splice(0, people.length, ...list.map((p) => ({ ...people.find((x) => x.id === p.id), ...p }))); for (const p of people) if (!p.sample) savePerson(p).catch(() => {}); recast(); } });
   layout(); addEventListener("resize", () => layout()); new ResizeObserver(() => { if (stage.stops && stage.stops.some((s, i) => s.height !== sections[i].offsetHeight)) layout(); }).observe($("main")); ready = true; document.body.classList.add("ready");
   await stage.gl.compileAsync(scene, stage.camera); warm(1, 4); if (calm()) { say(first, { byHand: false }); input.value = first; for (const b of document.querySelectorAll(".who")) b.classList.add("on"); }
   // The later stops are made ready when the opening is over, or at once when somebody goes there first.
-  Promise.race([calm() || scrollY ? null : opening(), new Promise((r) => addEventListener("scroll", r, { once: true }))]).then(() => laterStops(saharsh)).catch((e) => console.error(e)); if (!film) requestAnimationFrame(loop);
+  Promise.race([calm() || scrollY ? null : opening(), new Promise((r) => addEventListener("scroll", r, { once: true }))]).then(laterStops).catch((e) => console.error(e)); if (!film) requestAnimationFrame(loop);
 }
 /** Draws stops that are not in sight yet once, so that arriving there does not stumble. */
 function warm(...stops) { const y = window.scrollY; big.visible = flat.visible = true; for (const k of stops) { for (const f of sets[k]) f.group.visible = true; stage.step(0, stage.stops[k].top); letters.step(0, stage.y); stage.render(); } stage.step(0, y); letters.step(0, stage.y); }
 /** The first seconds: own clothes, then the shirts fall, then the words come. */
 async function opening() {
   const mine = sets[0].filter((f) => f.who.photo), rest = sets[0].filter((f) => !f.who.photo); for (const f of mine) f.inOwn = true; for (const f of rest) { f.away = true; f.lift = f.to.lift = H / 100 * 1.4; f.pose(0); } await wait(.9);
-  const falls = [...mine.map((f, i) => wait(i * .12).then(() => dress(f))), ...rest.map((f, i) => wait(.22 + i * .14).then(async () => { f.away = false; await f.fall(H / 100 * 1.15); f.thump(i ? -.5 : .5, 1.6); document.querySelector('.who[data-id="' + f.who.id + '"]')?.classList.add("on"); }))]; await Promise.all(falls); await wait(.25); await type(first);
+  const falls = [...mine.filter((f) => !f.bare).map((f, i) => wait(i * .12).then(() => dress(f))), ...rest.map((f, i) => wait(.22 + i * .14).then(async () => { f.away = false; await f.fall(H / 100 * 1.15); f.thump(i ? -.5 : .5, 1.6); document.querySelector('.who[data-id="' + f.who.id + '"]')?.classList.add("on"); }))]; await Promise.all(falls); await wait(.25); await type(first);
 }
 let last = 0, heavy = 0;
 function loop(t) {
@@ -186,5 +198,5 @@ function loop(t) {
   heavy = Math.max(0, heavy + (took > 40 && took < 2000 ? 1 : -1)); if (heavy > 30 && stage.gl.getPixelRatio() > .7) { heavy = 0; sharpest = stage.gl.getPixelRatio() * .75; stage.gl.setPixelRatio(sharpest); }
 }
 /** For the film and for tests: time goes on only when it is told to. */
-window.tio = { tick, get ready() { return ready; }, get busy() { return words.dirty; }, stage, sets, words, say, ink, people, info: () => stage.gl.info.render, gap: () => laterStops.d, measured };
+window.tio = { tick, get ready() { return ready; }, get busy() { return words.dirty; }, stage, sets, words, say, ink, people, info: () => stage.gl.info.render, gap: () => laterStops.done, measured, showPair, garment: () => garment(words.design) };
 start().catch((e) => { console.error(e); document.body.classList.add("plain"); });

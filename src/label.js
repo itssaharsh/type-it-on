@@ -82,7 +82,7 @@ const esc = (s) => String(s)
   .replace(/[^\t\n\r\x20-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "")
   .replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const xmp = (description) => `<?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>
+const xmp = (description, credit) => `<?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
   <rdf:Description rdf:about=""
@@ -91,8 +91,8 @@ const xmp = (description) => `<?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTc
     xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
     xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
     Iptc4xmpExt:DigitalSourceType="${SOURCE_TYPE}"
-    xmp:CreatorTool="Type It On, with Clothsy AI"
-    photoshop:Credit="Clothsy AI">
+    xmp:CreatorTool="Type It On, with ${esc(credit)}"
+    photoshop:Credit="${esc(credit)}">
    <dc:description>
     <rdf:Alt>
      <rdf:li xml:lang="x-default">${esc(description)}</rdf:li>
@@ -103,14 +103,15 @@ const xmp = (description) => `<?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTc
 </x:xmpmeta>
 <?xpacket end="r"?>`;
 
-export function withAiLabel(bytes, { description = "" } = {}) {
+/** credit: whose AI made the picture. */
+export function withAiLabel(bytes, { description = "", credit = "Clothsy AI" } = {}) {
   if (isPng(bytes)) {
     // after the keyword: not compressed, empty language and translated keyword
-    const data = concat([utf8(XMP_KEY), new Uint8Array(4), utf8(xmp(description))]);
+    const data = concat([utf8(XMP_KEY), new Uint8Array(4), utf8(xmp(description, credit))]);
     return pngPut(bytes, pngChunk("iTXt", data), isXmpChunk);
   }
   if (!isJpeg(bytes)) throw new Error("not a JPEG or PNG");
-  const body = concat([utf8(XMP_NS), utf8(xmp(description))]);
+  const body = concat([utf8(XMP_NS), utf8(xmp(description, credit))]);
   const length = body.length + 2;
   if (length > 0xffff) throw new Error("description too long");
   const { segments, rest } = jpegSegments(bytes);

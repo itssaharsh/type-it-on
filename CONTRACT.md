@@ -11,7 +11,7 @@
 5. Sizes, order list, print file.
 
 ## A person: public/people/<id>/person.json, and the same object in the browser for a new person
-{ "id":"saharsh", "name":"Saharsh", "size":"L", "photo":[546,1344],
+{ "id":"raj", "name":"Raj", "size":"L", "photo":[546,1344],
   "before":"before.jpg", "measured":"measured.jpg", "clean":"clean.jpg", "mask":"mask.png", "clothsy":{"image":"clothsy.jpg","design":{...}},
   "landmarks":[[x,y] left shoulder, right shoulder, left hip, right hip],
   "map":{"cols":33,"rows":41,"pts":[[x,y], ...1353, row by row, photo pixels]},

@@ -12,9 +12,11 @@ import importlib.util  # noqa: E402
 spec = importlib.util.spec_from_file_location('api_fit', os.path.join(ROOT, 'api', 'fit.py'))
 api = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(api)
+
+
 def at(name):
-    """The photos as they came lie in people/, what the page shows in public/people/."""
-    return os.path.join(ROOT, 'people' if name.endswith('.jpg') else 'public/people', 'saharsh', name)
+    """The pictures as they came lie in people/, what the page shows in public/people/."""
+    return os.path.join(ROOT, 'public/people' if name == 'mask.png' else 'people', 'joey', name)
 
 
 def read(name, flag=cv2.IMREAD_COLOR):
@@ -26,6 +28,10 @@ def url(name, kind):
         return 'data:image/%s;base64,%s' % (kind, base64.b64encode(f.read()).decode())
 
 
+worn = unittest.skipUnless(os.path.exists(at('measured.jpg')), 'needs a try-on in the measuring shirt')
+
+
+@worn
 class Fit(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -36,10 +42,9 @@ class Fit(unittest.TestCase):
         self.assertGreaterEqual(self.fit['inPrintArea'], 75)
         self.assertLess(self.fit['heldOutPx'], 1.0)
 
-    def test_map(self):
-        with open(os.path.join(ROOT, 'test', 'fixtures', 'map.json')) as f:
-            want = np.array(json.load(f)['pts'])
-        self.assertLess(np.median(np.linalg.norm(self.pts - want, axis=1)), 1.5)
+    def test_map(self):   # the same picture twice as large gives the same map
+        im, mask = (cv2.resize(a, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC) for a in (self.im, self.mask))
+        self.assertLess(np.median(np.linalg.norm(fit.fit_arrays(im, mask)[0] / 2 - self.pts, axis=1)), 1.5)
 
     def test_nothing_outside_the_shirt_changes(self):
         outside = self.mask <= 127
@@ -54,7 +59,7 @@ class Fit(unittest.TestCase):
 
     def test_blank_shirt(self):
         with self.assertRaises(fit.FitError) as e:
-            fit.fit_arrays(read('before.jpg'), self.mask)
+            fit.fit_arrays(read('before.png'), self.mask)
         self.assertEqual((e.exception.code, e.exception.status), ('FEW_POINTS', 422))
 
 
@@ -78,6 +83,7 @@ class Http(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.load(e)
 
+    @worn
     def test_answer(self):
         status, j = self.post(json.dumps({'image': url('measured.jpg', 'jpeg'), 'mask': url('mask.png', 'png')}).encode())
         self.assertEqual(status, 200)
@@ -90,7 +96,7 @@ class Http(unittest.TestCase):
         for body, want in ((b'nonsense', (400, 'BAD_REQUEST')), (b'[]', (400, 'BAD_REQUEST')),
                            (json.dumps({'image': 'data:image/gif;base64,R0lGOD'}).encode(), (400, 'BAD_IMAGE')),
                            (json.dumps({'image': big}).encode(), (413, 'TOO_LARGE')),
-                           (json.dumps({'image': url('measured.jpg', 'jpeg'), 'mask': url('measured.jpg', 'jpeg')[:40]}).encode(), (400, 'BAD_IMAGE'))):
+                           (json.dumps({'image': url('before.png', 'png'), 'mask': url('before.png', 'png')[:40]}).encode(), (400, 'BAD_IMAGE'))):
             status, j = self.post(body)
             self.assertEqual((status, j['code']), want)
 

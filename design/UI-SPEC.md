@@ -27,10 +27,10 @@ Logo: "Type It On" with a blinking cursor bar, alone at the top left.
 Springs only (stiffness 260, damping 24 for people; letters fly on arcs of 320 ms). A person gives a little when a letter lands. Letters taken away tumble into the heap and stay there. With reduced motion: no flights, no tumbling, letters are simply there.
 
 ## Words
-Plain and funny, 40 words a stop at most. First person plural. Never "seamless", "AI-powered", "elevate". Pictures of people say "AI try-on, made with Clothsy from a real photo" once per stop, in small text.
+Plain and funny, 40 words a stop at most. First person plural. Never "seamless", "AI-powered", "elevate". Pictures of people in our shirts say "AI-generated try-on" near them, in small text. Page foot and README: "Sample pictures made with AI."
 
 ## Stops
-1. **What should our shirts say?** Real person in the middle, empty shirts beside ("You?", "Boss?"). The label holds the words; try "Not with them", "Here for the cake".
+1. **What should our shirts say?** Four sample people and one empty shirt that asks "You?". The label holds the words; try "Not with them", "Here for the cake".
 2. **Pick a colour. Everything follows.** The same words as tall as a person; inks and faces.
 3. **One try-on each.** The measuring shirt with its marks; move over the flat shirt and the same spot follows on the chest.
 4. **Then Clothsy checks us.** Our picture and Clothsy's own picture of the same words, with the measured difference.

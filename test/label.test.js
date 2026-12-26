@@ -5,7 +5,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { pngWithDpi, withAiLabel, readAiLabel } from "../src/label.js";
 
 const TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia";
-const jpeg = readFileSync(new URL("../people/saharsh/clothsy.jpg", import.meta.url));
+const jpeg = readFileSync(new URL("../public/people/raj/before.jpg", import.meta.url));
 
 function chunk(type, data) {
   const body = Buffer.concat([Buffer.from(type), data]);
@@ -39,7 +39,7 @@ function checkCrcs(bytes) {
   }
 }
 
-test("JPEG: replaces Clothsy's XMP, keeps the picture", () => {
+test("JPEG: replaces the XMP that is there, keeps the picture", () => {
   assert.equal(readAiLabel(jpeg), TYPE);
   const label = { description: "a <b> & \"c\" नमस्ते" };
   const out = withAiLabel(jpeg, label);
@@ -50,6 +50,7 @@ test("JPEG: replaces Clothsy's XMP, keeps the picture", () => {
   assert.ok(s.includes('CreatorTool="Type It On, with Clothsy AI"') && s.includes('Credit="Clothsy AI"'));
   assert.ok(afterXmp(out).equals(afterXmp(jpeg)));
   assert.deepEqual(withAiLabel(out, label), out);
+  assert.ok(Buffer.from(jpeg).toString("latin1").includes('Credit="Google AI"'));   // the samples say who made them
 });
 
 test("PNG: label once, dpi replaced, picture unchanged, CRCs right", () => {

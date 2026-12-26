@@ -35,3 +35,4 @@ alpha = np.clip(cv2.GaussianBlur(np.maximum(m, hole), (0, 0), 1.1), 0, 1); mm = 
 o = np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8); o = cv2.resize(o, (w, h), interpolation=cv2.INTER_AREA)
 cv2.imwrite(out, o, [cv2.IMWRITE_PNG_COMPRESSION, 9]); cv2.imwrite(out.replace('.png', '-mask.png'), cv2.resize((mm[..., 0] * 255).astype(np.uint8), (w, h), interpolation=cv2.INTER_AREA))
 print(a, b, ya, yb, w, h)
+json.dump({'landmarks': p['landmarks'], 'photo': [w, h], 'map': p['map']}, open(out.replace('.png', '.json'), 'w'), separators=(',', ':'))

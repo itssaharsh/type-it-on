@@ -116,9 +116,9 @@ export function orderView(el, { people, design, group = "", onPeople, onGroup, p
   const print = button("Print file", "12 × 15 inches, 300 dpi", async () => {
     save(pngWithDpi(await bytesOf(printCanvas(3600), "image/png"), 300), "image/png", base() + "-print-12x15in.png");
   }, "Making the print file");
-  const photo = button("Picture for the group chat", "Everybody in the shirt", async () => {
-    const description = "AI try-on, made with Clothsy from real photos. The shirts say: " + look.text;
-    save(withAiLabel(await bytesOf(await picture(), "image/jpeg", 0.92), { description }), "image/jpeg", base() + "-picture.jpg");
+  const photo = button("Picture for the group chat", list.some((p) => p.map) ? "Everybody in the shirt" : "Everybody and the shirt", async () => {
+    const description = (list.some((p) => p.map) ? "AI-generated try-on, made with Clothsy. The shirts say: " : "Sample pictures made with AI. The shirts will say: ") + look.text;
+    save(withAiLabel(await bytesOf(await picture(), "image/jpeg", 0.92), { description, credit: [list.some((p) => p.sample) && "Google AI", list.some((p) => p.map) && "Clothsy AI"].filter(Boolean).join(", ") || undefined }), "image/jpeg", base() + "-picture.jpg");
   }, "Taking the picture");
   const linkBox = make("input", { type: "text", readOnly: true, hidden: true, ariaLabel: "Link to these shirts", className: "ov-link" });
   const link = button("Copy the link", "Words, colour and group name, never people", async () => {
