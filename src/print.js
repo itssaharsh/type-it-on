@@ -57,6 +57,7 @@ export class PersonPrint {
     const mesh = (at, ink, idx, m) => { const g = new THREE.BufferGeometry(); g.setAttribute("at", new THREE.Float32BufferAttribute(at, 2)); g.setAttribute("ink", new THREE.Float32BufferAttribute(ink, 2)); g.setIndex(idx); const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o; };
     const { cols, rows, pts } = map, idx = []; for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) { const a = j * cols + i; idx.push(a, a + 1, a + cols, a + cols, a + 1, a + cols + 1); }
     this.scene = new THREE.Scene(); const back = mesh([0, 0, w, 0, 0, h, w, h], new Array(8).fill(0), [0, 1, 2, 2, 1, 3], mat(0)), front = mesh(pts.flat(), pts.flatMap((_, i) => [(i % cols) / (cols - 1), Math.floor(i / cols) / (rows - 1)]), idx, mat(1)); front.renderOrder = 1; this.scene.add(back, front); this.camera = new THREE.Camera(); this.draw();
+    this.target.scissor.set(x0 * sharp, y0 * sharp, bw * sharp, bh * sharp); this.target.scissorTest = true;   // from now on only the print changes
   }
   get texture() { return this.target.texture; }
   draw() { const { gl } = this, was = gl.getRenderTarget(); gl.setRenderTarget(this.target); gl.render(this.scene, this.camera); gl.setRenderTarget(was); }

@@ -112,9 +112,9 @@ go.addEventListener("click", async () => {
 // The same magnifying glass on both pictures.
 const glass = { x: 0, y: 0, by: -9 }, pointer = { x: 0, y: 0 };
 function lens(dt) {
-  if (!sets[3].length || !inSight(3)) return; const [a] = sets[3], idle = clock - glass.by > 2.5; let goal;
-  if (idle) { const t = clock * .55, [x, y] = a.print.where(6 + 4.2 * Math.sin(t), 3.4 + 2.4 * Math.sin(t * .5)); goal = [x, y]; } else { const f = sets[3].reduce((m, f) => (Math.abs(f.group.position.x - pointer.wx) < Math.abs(m.group.position.x - pointer.wx) ? f : m)); goal = [(pointer.wx - f.group.position.x) / f.group.scale.x + f.print.w / 2, f.print.h / 2 - (pointer.wy - f.group.position.y) / f.group.scale.y]; }
-  const [l] = a.print.where(0, 7), [r] = a.print.where(12, 7), [, top] = a.print.where(6, 0), [, low] = a.print.where(6, 13); goal = [Math.min(r, Math.max(l, goal[0])), Math.min(low, Math.max(top, goal[1]))];
+  if (!sets[3].length || !inSight(3)) return; const [a] = sets[3], t = clock * .55; let goal = a.print.where(6 + 4.2 * Math.sin(t), 3.4 + 2.4 * Math.sin(t * .5));
+  // It follows the pointer over the print, and goes its own way when the pointer rests or is elsewhere.
+  if (clock - glass.by < 2.5) { const f = sets[3].reduce((m, f) => (Math.abs(f.group.position.x - pointer.wx) < Math.abs(m.group.position.x - pointer.wx) ? f : m)), x = (pointer.wx - f.group.position.x) / f.group.scale.x + f.print.w / 2, y = f.print.h / 2 - (pointer.wy - f.group.position.y) / f.group.scale.y, [l, top] = a.print.where(0, 0), [r, low] = a.print.where(12, 11); if (x > l && x < r && y > top && y < low) goal = [x, y]; }
   const k = 1 - Math.exp(-dt * 12); glass.x += (goal[0] - glass.x) * k; glass.y += (goal[1] - glass.y) * k; for (const f of sets[3]) f.material.uniforms.loupe.value.set(glass.x, glass.y, a.torso * .17, 2.1);
 }
 addEventListener("pointermove", (e) => { stage.look.x = (e.clientX / W - .5) * .5; stage.look.y = (.5 - e.clientY / H) * .22; const a = stage.at(e.clientX, e.clientY, 0, 0), y = a.y + (stage.stops[0].top - scroll) / 100; letters?.poke(a.x, y, e.movementX / 100, -e.movementY / 100); const k = (stage.D + .35) / stage.D; pointer.wx = (e.clientX - W / 2) / 100 * k; pointer.wy = -scroll / 100 + (H / 2 - e.clientY) / 100 * k; if (inSight(3)) glass.by = clock; }, { passive: true });
@@ -134,7 +134,7 @@ function ink(hex, from) { const b = from?.getBoundingClientRect(), a = b && !cal
 
 // ---- People ---------------------------------------------------------------------------------------------------
 let order = null; $("#add").addEventListener("click", () => addPhoto(""));
-async function addPhoto(name) { const { openAddPhoto } = await import("./addphoto.js"), p = await openAddPhoto({ name }); if (!p) return; const i = people.findIndex((x) => !x.map && x.name === p.name); if (i >= 0) people.splice(i, 1, p); else people.push(p); if (p.map) { await adopt(p); await savePerson(p).catch(() => {}); } recast(); order?.update({ people, design: words.design, group });
+async function addPhoto(name) { const { openAddPhoto } = await import("./addphoto.js"), p = await openAddPhoto({ name }); if (!p) return; const i = people.findIndex((x) => !x.map && x.name === p.name); if (i >= 0) people.splice(i, 1, p); else people.push(p); if (p.map) await adopt(p); await savePerson(p).catch(() => {}); recast(); order?.update({ people, design: words.design, group });
   const f = sets[0].find((x) => x.who.id === p.id); if (f?.own && !calm() && inSight(0)) { f.inOwn = true; dress(f); } }
 async function adopt(p) { const get = async (v) => (v instanceof ImageBitmap ? v : v ? bitmap(v instanceof Blob ? URL.createObjectURL(v) : v) : null), [clean, mask, cut, before, cutBefore] = await Promise.all([p.clean, p.mask, p.cut, p.before, p.cutBefore].map(get)); p.images = { clean: await trim(clean, cut), mask, cut, before: await trim(before, cutBefore), cutBefore }; }
 function recast() { castAll(); layout(); askAgain(); for (const b of document.querySelectorAll(".who")) b.classList.add("on"); }
@@ -156,9 +156,9 @@ async function dress(f) { const s = new Figure(empty.print, { landmarks: empty.l
 
 $("#tally").textContent = "Ten ideas on six people: 60 try-ons. Here: six.";
 async function start() {
-  const saharsh = await loadPerson("saharsh"), [photo] = await Promise.all([bitmap("/people/empty.png"), fontsReady]); const shirtOnly = await bitmap("/people/empty-mask.png"); people.push(saharsh); for (const p of await savedPeople()) await adopt(p).then(() => people.push(p), () => {});
+  const saharsh = await loadPerson("saharsh"), [photo] = await Promise.all([bitmap("/people/empty.png"), fontsReady]); const shirtOnly = await bitmap("/people/empty-mask.png"); people.push(saharsh); for (const p of await savedPeople()) await (p.map ? adopt(p) : Promise.resolve()).then(() => people.push(p), () => {});
   empty = { landmarks: saharsh.landmarks, print: new PersonPrint(stage.gl, { photo, shirt: shirtOnly, map: saharsh.map, inkTexture: words.texture }) }; prints.set("empty", empty.print);
-  askAgain(); letters = new Letters({ scene, ink: design.ink }); castAll(); look(); order = orderView($("#order"), { people, design: words.design, group, printCanvas: (px) => sheet(words.design, px), picture, onGroup: (g) => { group = g; }, onPeople: (list) => { for (const p of people) if (!list.some((x) => x.id === p.id)) { forgetPerson(p.id).catch(() => {}); prints.get(p.id)?.dispose(); prints.delete(p.id); } people.splice(0, people.length, ...list.map((p) => ({ ...people.find((x) => x.id === p.id), ...p }))); for (const p of people) if (p.agreed) savePerson(p).catch(() => {}); recast(); } });
+  askAgain(); letters = new Letters({ scene, ink: design.ink }); castAll(); look(); order = orderView($("#order"), { people, design: words.design, group, printCanvas: (px) => sheet(words.design, px), picture, onGroup: (g) => { group = g; }, onPeople: (list) => { for (const p of people) if (!list.some((x) => x.id === p.id)) { forgetPerson(p.id).catch(() => {}); prints.get(p.id)?.dispose(); prints.delete(p.id); } people.splice(0, people.length, ...list.map((p) => ({ ...people.find((x) => x.id === p.id), ...p }))); for (const p of people) if (p.id !== saharsh.id) savePerson(p).catch(() => {}); recast(); } });
   layout(); addEventListener("resize", () => layout()); new ResizeObserver(() => { if (stage.stops && stage.stops.some((s, i) => s.height !== sections[i].offsetHeight)) layout(); }).observe($("main")); ready = true; document.body.classList.add("ready");
   if (calm()) { say(first, { byHand: false }); input.value = first; for (const b of document.querySelectorAll(".who")) b.classList.add("on"); } else opening();
   laterStops(saharsh).catch((e) => console.error(e)); if (!film) requestAnimationFrame(loop);
