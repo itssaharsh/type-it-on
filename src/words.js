@@ -15,14 +15,14 @@ export class Words {
   constructor(design, { fly, peel, landed, calm }) { this.design = { ...design, text: "" }; Object.assign(this, { fly, peel, landed, calm }); this.canvas = inkCanvas(800); this.context = this.canvas.getContext("2d"); this.texture = inkTexture(this.canvas); this.live = []; this.chain = []; this.dirty = true; }
   /** Every change of the words goes through here; letters that stay keep their life. */
   change(next) {
-    const now = split(tidy(next.text).toUpperCase()), was = this.chain, design = { ...this.design, ...next }, laid = set(design, measure); let a = 0, b = 0;
+    const now = split(tidy(next.text ?? this.design.text).toUpperCase()), was = this.chain, design = { ...this.design, ...next }, laid = set(design, measure); let a = 0, b = 0;
     while (a < now.length && a < was.length && now[a] === was[a].c) a++; while (b < now.length - a && b < was.length - a && now[now.length - 1 - b] === was[was.length - 1 - b].c) b++;
     const chain = now.map((c, i) => i < a ? was[i] : i >= now.length - b ? was[was.length - now.length + i] : { c, id: ++ids }), kept = new Set(chain); this.chain = chain;
     let gone = 0, come = 0; for (const l of this.live) if (!kept.has(l.link)) { l.dead = true; if (l.a > 0) { if (!this.calm()) this.peel(l, gone++ * .012); l.a = 0; } } this.live = this.live.filter((l) => !l.dead);
     const have = new Map(this.live.map((l) => [l.link, l])), fresh = laid.letters.filter((l) => !have.has(chain[l.i])).length, gap = Math.min(.045, .8 / Math.max(1, fresh));
     for (const l of laid.letters) { const old = have.get(chain[l.i]); if (old) { old.to = l; continue; }
       const n = { link: chain[l.i], c: l.c, x: l.x, y: l.y, w: l.w, size: l.size, a: 0, pop: 0, face: laid.face, ink: design.ink, to: l, i: l.i }; this.live.push(n);
-      if (this.calm()) n.a = 1; else this.fly(n, come++ * gap, () => { if (n.dead) return this.peel(n, 0); n.a = 1; this.landed(n); }); }
+      if (this.calm()) n.a = 1; else this.fly(n, come++ * gap, () => { if (n.dead) return this.peel(n, 0); n.a = 1; this.dirty = true; this.landed(n); }); }
     // A new face or colour goes through the word like a wave.
     this.live.sort((p, q) => p.i - q.i).forEach((l, i) => { if (l.face !== laid.face || l.ink !== design.ink) l.turn = this.calm() ? 0 : .02 + i * .022 + (next.wait ?? 0); });
     delete design.wait; this.design = design; this.dirty = true;
