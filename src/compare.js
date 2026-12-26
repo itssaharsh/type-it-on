@@ -1,15 +1,26 @@
 // How far apart the same words sit in two pictures of the same person.
-/** The dark of the ink against the cloth around it, for a crop of the picture at photo size. */
+/** The dark of the ink against the cloth around it, for a crop of the picture at photo size. Coloured ink counts by its weakest colour. */
 function inkOf(print, [x0, y0, w, h]) {
   const s = print.target.width / print.w, raw = new Uint8Array(w * s * h * s * 4), out = new Float32Array(w * h); print.gl.readRenderTargetPixels(print.target, x0 * s, y0 * s, w * s, h * s, raw);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const k = ((y * s + j) * w * s + x * s + i) * 4; v += raw[k] + raw[k + 1] + raw[k + 2] + 3 * (255 - raw[k + 3]); } out[y * w + x] = v / (765 * s * s); }
-  return out.map((v) => Math.max(0, .5 - v));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const k = ((y * s + j) * w * s + x * s + i) * 4; v += Math.min(raw[k], raw[k + 1], raw[k + 2]) + 255 - raw[k + 3]; } out[y * w + x] = Math.max(0, .5 - v / (255 * s * s)); }
+  return out;
 }
-/** The shift that brings b's words onto a's: {x, y} in photo pixels, and how well they then agree (1 is the same). */
+/** The shift that brings b's words onto a's: {x, y} in photo pixels, and how well they then agree (1 is the same). The words of a lie at least reach from every side. */
 export function shiftOf(a, b, w, h, reach = 24) {
-  // Only the place where a has words counts, so that arms and folds do not.
-  let best = { x: 0, y: 0, same: -1 }, x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = reach; y < h - reach; y++) for (let x = reach; x < w - reach; x++) if (a[y * w + x] > .12) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) { let ab = 0, aa = 0, bb = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const p = a[y * w + x], q = b[(y + dy) * w + x + dx]; ab += p * q; aa += p * p; bb += q * q; } const same = ab / (Math.sqrt(aa * bb) || 1); if (same > best.same) best = { x: dx, y: dy, same }; }
+  let best = { x: 0, y: 0, same: -1 };
+  for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) { let ab = 0, aa = 0, bb = 0; for (let y = reach; y < h - reach; y++) for (let x = reach; x < w - reach; x++) { const p = a[y * w + x], q = b[(y + dy) * w + x + dx]; ab += p * q; aa += p * p; bb += q * q; } const same = ab / (Math.sqrt(aa * bb) || 1); if (same > best.same) best = { x: dx, y: dy, same }; }
   return best;
 }
-export function apart(ours, theirs, map) { const xs = map.pts.map((p) => p[0]), ys = map.pts.map((p) => p[1]), x0 = Math.floor(Math.min(...xs)) - 26, y0 = Math.floor(Math.min(...ys)) - 26, box = [x0, y0, Math.ceil(Math.max(...xs)) + 26 - x0, Math.ceil(Math.max(...ys)) + 26 - y0]; return shiftOf(inkOf(ours, box), inkOf(theirs, box), box[2], box[3]); }
+/** Where a sheet has words, in inches: [left, top, right, bottom]. */
+function wordsOn(sheet) {
+  const c = document.createElement("canvas"); c.width = 120; c.height = 150; const x = c.getContext("2d"); x.drawImage(sheet, 0, 0, 120, 150); const d = x.getImageData(0, 0, 120, 150).data, b = [120, 150, 0, 0];
+  for (let i = 0; i < 18000; i++) if (d[i * 4 + 3] > 40) { const u = i % 120, v = (i / 120) | 0; b[0] = Math.min(b[0], u); b[1] = Math.min(b[1], v); b[2] = Math.max(b[2], u + 1); b[3] = Math.max(b[3], v + 1); } return b.map((v) => v / 10);
+}
+/** The shift between our picture and Clothsy's for the words of a sheet, and its length in millimetres of cloth. */
+export function apart(ours, theirs, sheet, reach = 24) {
+  const [l, t, r, b] = wordsOn(sheet), rim = [0, .25, .5, .75, 1].flatMap((k) => [ours.where(l + (r - l) * k, t), ours.where(l + (r - l) * k, b), ours.where(l, t + (b - t) * k), ours.where(r, t + (b - t) * k)]), xs = rim.map((p) => p[0]), ys = rim.map((p) => p[1]);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs)) - reach), y0 = Math.max(0, Math.floor(Math.min(...ys)) - reach), w = Math.min(ours.w, Math.ceil(Math.max(...xs)) + reach) - x0, h = Math.min(ours.h, Math.ceil(Math.max(...ys)) + reach) - y0, box = [x0, y0, w, h], d = shiftOf(inkOf(ours, box), inkOf(theirs, box), w, h, reach);
+  return { ...d, mm: Math.hypot(d.x, d.y) / inch(ours) * 25.4 };
+}
+/** Photo pixels to one inch of cloth, across the chest. */
+export const inch = (print) => { const [a, b] = [print.where(9, 7), print.where(3, 7)]; return Math.hypot(a[0] - b[0], a[1] - b[1]) / 6; };

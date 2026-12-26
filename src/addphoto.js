@@ -196,6 +196,7 @@ export function openAddPhoto({ name = "" } = {}) {
       tell("Hold still.", "Counting the marks on my shirt.");
       const { blob, picture } = shot.worn, seen = (shot.wornSeen ??= await look(picture));
       if (seen.count !== 1) throw new Stop("The try-on came back without a clear person in it. Another photo will do better.", "photo");
+      standIn(me, picture, seen);
       const mask = await maskPng(seen.shirt, seen.w, seen.h);
       const { map, fit, clean } = await call("/api/fit", { image: await dataUrl(blob), mask: await dataUrl(mask), landmarks: seen.landmarks });
       const cleanBlob = blobOf(clean);

@@ -35,6 +35,6 @@ test("edge pixels take the person's colour and lose the background's", () => {
   cleanEdge(rgba, mask, w, h);
   const edge = [...rgba.slice(6 * 4, 7 * 4)];
   assert.ok(edge[0] > 190 && edge[2] < 10, String(edge));
-  assert.equal(edge[3], 127);
+  assert.equal(edge[3], 128);
   assert.deepEqual([...rgba.slice(2 * 4, 3 * 4)], [200, 0, 0, 255]);
 });

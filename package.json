@@ -6,7 +6,7 @@
     "node": "22.x"
   },
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --splitting --format=esm --outdir=public/js",
+    "build": "bash scripts/get-models.sh && esbuild src/main.js --bundle --minify --splitting --format=esm --outdir=public/js --external:/font/*",
     "dev": "npm run build && node scripts/dev.mjs",
     "test": "node --test \"test/*.test.js\" && python3 -m unittest discover -s test -p \"test_*.py\""
   },

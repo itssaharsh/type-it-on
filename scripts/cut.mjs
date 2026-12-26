@@ -1,6 +1,6 @@
-// node scripts/cut.mjs public/people/saharsh [checks]: writes cut.png (for clean.jpg) and cut-before.png (for before.jpg) with src/vision.js in Chrome.
+// node scripts/cut.mjs public/people/saharsh [checks]: writes cut.png (for clean.jpg), cut-before.png (for before.jpg) and cut-clothsy.png (for clothsy.jpg) with src/vision.js in Chrome.
 // White = person. With a second folder: the cut person on red and on blue at 2x, to look at. Needs public/vision (scripts/get-models.sh).
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, extname, basename } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { build } from "esbuild";
@@ -29,7 +29,7 @@ try {
     return route.fulfill({ contentType: types[extname(file)] ?? "application/octet-stream", body });
   });
   await page.goto("http://localhost/");
-  for (const [photo, out] of [["clean.jpg", "cut.png"], ["before.jpg", "cut-before.png"]]) {
+  for (const [photo, out] of [["clean.jpg", "cut.png"], ["before.jpg", "cut-before.png"], ["clothsy.jpg", "cut-clothsy.png"]].filter(([f]) => existsSync(join(dir, f)))) {
     const { mask, w, h, look, ms } = await page.evaluate(async ([photo, wantLook]) => {
       const { look, miss, cleanEdge } = await import("/v.js");
       const text = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };

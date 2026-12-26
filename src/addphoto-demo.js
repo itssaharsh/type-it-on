@@ -16,5 +16,5 @@ async function draw() {
     li.append(forget); list.append(li);
   }
 }
-document.querySelector("#add").onclick = async () => { const p = await openAddPhoto({ name: "" }); window.last = p; window.closed = (window.closed ?? 0) + 1; if (p) await savePerson(p); await draw(); };
+document.querySelector("#add").onclick = async () => { const p = await openAddPhoto({ name: "" }); window.last = p; window.times = (window.times ?? 0) + 1; if (p) await savePerson(p); await draw(); };
 await draw(); window.ready = true;

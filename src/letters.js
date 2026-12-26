@@ -62,7 +62,7 @@ function soften(ring, hole) {
   return r.flatMap((p, i) => {
     const a = r[(i + r.length - 1) % r.length], b = r[(i + 1) % r.length], ax = a[0] - p[0], ay = a[1] - p[1], bx = b[0] - p[0], by = b[1] - p[1], la = hypot(ax, ay), lb = hypot(bx, by);
     if (-(ax * bx + ay * by) / la / lb > .8) return [p];
-    const s = min(.02, la * .4, lb * .4), A = [p[0] + ax / la * s, p[1] + ay / la * s], B = [p[0] + bx / lb * s, p[1] + by / lb * s]; return [A, [(A[0] + B[0] + 2 * p[0]) / 4, (A[1] + B[1] + 2 * p[1]) / 4], B];
+    const s = min(.036, la * .42, lb * .42), A = [p[0] + ax / la * s, p[1] + ay / la * s], B = [p[0] + bx / lb * s, p[1] + by / lb * s]; return [A, [(A[0] + B[0] + 2 * p[0]) / 4, (A[1] + B[1] + 2 * p[1]) / 4], B];
   });
 }
 /** One letter, one em large: flat front, round front edge, straight side, small back edge. */
@@ -71,7 +71,7 @@ export function solid(c, face, thick = THICK, round = ROUND) {
   return keep(["g", face, c, thick.toFixed(2), round.toFixed(3)].join(), () => {
     const pos = [], nor = [], uv = [], idx = [], H = thick / 2, deep = min(round * 1.25, H * .9);
     // Each row of points round the outline: how far inside it, z, how much the normal looks sideways and forwards, and how far the felt has rolled over the edge.
-    const rows = [...[0, 1, 2, 3].map((k) => { const t = k / 3 * PI / 2; return [round * (1 - Math.sin(t)), H - deep * (1 - Math.cos(t)), Math.sin(t), Math.cos(t), round * t * 1.1 - round]; }), [0, -H + deep * .6, 1, 0, thick * .8], [round * .6, -H, .6, -.8, thick]];
+    const rows = [...[0, 1, 2, 3].map((k) => { const t = k / 3 * PI / 2; return [round * (1 - Math.sin(t)), H - deep * (1 - Math.cos(t)), Math.sin(t), Math.cos(t), round * t * 1.1 - round]; }), [0, -H + deep * .6, 1, 0, thick * .8], [round * .6, -H, .6, -.8, thick], [round * .6, -H, 0, -1, thick]];   // the last row is only for the back face
     for (const rings of shapes) {
       const front = [];
       for (const ring of rings) {
@@ -81,10 +81,10 @@ export function solid(c, face, thick = THICK, round = ROUND) {
           return [x / l, y / l, 1 / max(.6, ((b[1] - p[1]) * x + (p[0] - b[0]) * y) / l / lb)];
         });
         for (const [inset, z, s, co, roll] of rows) ring.forEach((p, i) => { const [x, y, m] = out[i]; pos.push(p[0] - x * inset * m, p[1] - y * inset * m, z); nor.push(x * s, y * s, co); uv.push(p[0] + x * roll, p[1] + y * roll); });
-        for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = base + k * n, b = a + n; idx.push(b + i, b + j, a + i, a + i, b + j, a + j); }
+        for (let k = 0; k + 2 < rows.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = base + k * n, b = a + n; idx.push(b + i, b + j, a + i, a + i, b + j, a + j); }
       }
       for (const [row, up] of [[0, true], [rows.length - 1, false]]) {
-        const name = rings.flatMap((ring, r) => ring.map((_, i) => front[r] + row * ring.length + i)), all = name.map((i) => new THREE.Vector2(pos[i * 3], pos[i * 3 + 1])); let k = 0; const [o, ...holes] = rings.map((r) => all.slice(k, k += r.length));
+        const name = rings.flatMap((ring, r) => ring.map((_, i) => front[r] + row * ring.length + i)), [o, ...holes] = rings.map((r) => r.map(([x, y]) => new THREE.Vector2(x, y))), all = [o, ...holes].flat();   // the true outline: the one moved inwards may cross itself
         for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(o, holes)) { const left = (all[b].x - all[a].x) * (all[d].y - all[a].y) - (all[b].y - all[a].y) * (all[d].x - all[a].x) > 0; idx.push(name[a], ...(left === up ? [name[b], name[d]] : [name[d], name[b]])); }
       }
     }
@@ -118,9 +118,9 @@ function fibres(n = 512) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = at(x, y) * 4, dx = (h[at(x - 1, y)] - h[at(x + 1, y)]) * 1.6, dy = (h[at(x, y - 1)] - h[at(x, y + 1)]) * 1.6, l = hypot(dx, dy, 1); d[i] = 127.5 + dx / l * 127; d[i + 1] = 127.5 + dy / l * 127; d[i + 2] = 127.5 + 127 / l; d[i + 3] = 255 * clamp(h[at(x, y)] * .75 + .125 + nap(x, y) * .06); }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-/** The ink and its waves, shared by all felt. Another material can follow the same wave: add these uniforms and inkGLSL, then call inkAt(world.xy). */
+/** The ink and its waves, shared by all felt. Another material can follow the same wave: add these uniforms and inkGLSL, then call inkAt(world.xy, how many units wide the edge is). */
 export const wave = { inkBase: { value: new THREE.Color("#d3190f") }, waveInk: { value: [0, 1, 2].map(() => new THREE.Color()) }, waveAt: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 0, -1e3)) } };
-export const inkGLSL = "uniform vec3 inkBase; uniform vec3 waveInk[3]; uniform vec3 waveAt[3]; vec3 inkAt(vec2 at) { vec3 k = inkBase; for (int i = 0; i < 3; i++) k = mix(k, waveInk[i], smoothstep(0., 1.2, waveAt[i].z - distance(at, waveAt[i].xy))); return k; }\n";
+export const inkGLSL = "uniform vec3 inkBase; uniform vec3 waveInk[3]; uniform vec3 waveAt[3]; vec3 inkAt(vec2 at, float edge) { vec3 k = inkBase; for (int i = 0; i < 3; i++) k = mix(k, waveInk[i], smoothstep(0., edge, waveAt[i].z - distance(at, waveAt[i].xy))); return k; }\n";
 const ACROSS = 32, shade = { value: null };                    // letters in one row of the shade texture
 const material = () => keep("felt", () => {
   const felt = new THREE.MeshLambertMaterial({ normalMap: fibres(), normalScale: new THREE.Vector2(.55, .55), alphaToCoverage: true });
@@ -133,7 +133,7 @@ const material = () => keep("felt", () => {
       #ifdef USE_INSTANCING
         own = modelMatrix * instanceMatrix; l = look;
       #endif
-      vInk = inkAt((own * vec4(0., .35, 0., 1.)).xy) * l.y;
+      vInk = inkAt((own * vec4(0., .35, 0., 1.)).xy, .5) * l.y;
       vNormalMapUv = uv * length(own[0].xyz) * .5 + l.z;
       vec2 cell = clamp((position.xy - vec2(0., .35)) / ${SHADE.wide.toFixed(2)} + .5, 0., 1.) * ${SHADE.cells - 1}. + .5, tile = vec2(mod(l.x, ${ACROSS}.), floor(l.x / ${ACROSS}.)) * ${SHADE.cells}.;
       vLook = vec4((tile + cell) / vec2(${ACROSS * SHADE.cells}., 128.), normal.z, l.x);
@@ -145,8 +145,8 @@ const material = () => keep("felt", () => {
       vec3 eye = normalize(vViewPosition), ahead = normalize(vAhead); float facing = saturate(dot(nonPerturbedNormal, eye)), rim = 1. - facing;
       bool turned = dot(nonPerturbedNormal - dot(nonPerturbedNormal, ahead) * ahead, eye) < 0.;   // the edge that hides its own side: that is the outline, and it is fuzzy
       float lit = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / (dot(diffuseColor.rgb, vec3(1.)) + .01), 0., 1.);
-      totalEmissiveRadiance += mix(vInk, vec3(1.), .22) * rim * rim * (1. - .8 * smoothstep(.6, 1., side)) * (.2 + 1.4 * fibre) * (.06 + .5 * lit) * near;
-      diffuseColor.a = turned && vLook.z > 0. ? smoothstep(.05, .6, facing + (fibre - .5) * .9) : 1.;`);
+      totalEmissiveRadiance += mix(vInk, vec3(1.), .15) * rim * rim * (1. - .8 * smoothstep(.6, 1., side)) * (.2 + 1.4 * fibre) * (.06 + .5 * lit) * near;
+      diffuseColor.a = turned && vLook.z > 0. ? mix(smoothstep(.05, .6, facing + (fibre - .5) * .9), 1., smoothstep(.8, .97, vLook.z)) : 1.;`);
   };
   return felt;
 });
@@ -161,10 +161,10 @@ export function letterMesh(c, face, size, depth = THICK * size) {
 export const readHeap = (list, first = 1) => list.map(([c, x, y, z, a, b, d, size, dark], i) => ({ c, face: "iron", p: new THREE.Vector3(x, y, z).divideScalar(1000), q: new THREE.Quaternion(a / 1000, b / 1000, d / 1000, Math.sqrt(max(0, 1 - (a * a + b * b + d * d) / 1e6))), size: size / 1000, tile: first + i, tone: .84 + .3 * (((first + i) * .618) % 1), dark }));
 /** A letter on its way at k from 0 to 1: out of the heap, up in an arc, then pressed on. x, y are its middle; it ends exactly on "to". */
 export function flight(from, to, k) {
-  const go = 1 - (1 - min(1, k / .8)) ** 2.2, press = clamp((k - .72) / .28) ** 2, far = hypot(to.x - from.x, to.y - from.y);
-  return { x: mix(from.x, to.x, go), y: mix(from.y, to.y, go) + (.3 + .1 * far) * Math.sin(PI * min(1, k / .8)), z: mix(mix(from.z, to.z + .8, ease(k / .6)), to.z, press), size: mix(mix(from.size, to.size * 1.5, go), to.size, press), thin: 1 - .8 * press, turn: ease(k / .8) };
+  const go = 1 - (1 - min(1, k / .82)) ** 1.6, press = clamp((k - .72) / .28) ** 2, far = hypot(to.x - from.x, to.y - from.y);
+  return { x: mix(from.x, to.x, go), y: mix(from.y, to.y, go) + (.3 + .1 * far) * Math.sin(PI * min(1, k / .82)), z: mix(mix(from.z, to.z + .8, ease(k / .6)), to.z, press), size: mix(mix(from.size, to.size * 1.5, go), to.size, press), thin: 1 - .8 * press, turn: ease(k / .8) };
 }
-const tmp = new THREE.Vector3(), centre = (l, out = new THREE.Vector3()) => out.set(0, MID * l.size, 0).applyQuaternion(l.q).add(l.p), place = (l, x, y, z) => l.p.set(0, -MID * l.size, 0).applyQuaternion(l.q).add(tmp.set(x, y, z));
+const still = () => ({ x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0 }), tmp = new THREE.Vector3(), centre = (l, out = new THREE.Vector3()) => out.set(0, MID * l.size, 0).applyQuaternion(l.q).add(l.p), place = (l, x, y, z) => l.p.set(0, -MID * l.size, 0).applyQuaternion(l.q).add(tmp.set(x, y, z));
 
 // ---- the letters of one floor, one instanced mesh for each character ----
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), q2 = new THREE.Quaternion();
@@ -197,7 +197,7 @@ export class Letters {
   view({ w, h, phone = false, floors = [-h / 2] }) {
     Object.assign(this, { w, h, floors }); const sets = phone ? baked.phone : baked.wide;
     if (this.phone !== phone) { this.phone = phone; this.sets = sets.map((s, i) => readHeap(s, 1 + (i ? sets[0].length : 0))); this.paintShade(); this.loose = []; this.world?.free(); this.world = null; if (this.R) this.build(); }
-    const back = 1 + 3.2 / this.far(), span = phone ? 3.2 : 13.5, room = max(0, span - w / 2 * back), seen = (l, dx) => Math.abs(l.p.x + dx) < w / 2 * back + l.size * .7;
+    const back = 1 + 3.2 / this.far(), span = phone ? 3.8 : 14, room = max(0, span - w / 2 * back), seen = (l, dx) => Math.abs(l.p.x + dx) < w / 2 * back + l.size * .7;
     this.heap = this.sets[0].filter((l) => seen(l, 0)); this.front = this.heap.filter((l) => l.p.z > 0); this.crowd.group.position.y = floors[0];
     floors.slice(1).forEach((y, i) => { const c = this.quiet[i] ??= new Crowd(this.scene), dx = [room, -room, room / 2, -room / 2][i % 4]; c.group.position.set(dx, y, 0); c.show(this.sets[(i + 1) % this.sets.length].filter((l) => seen(l, dx))); });
     for (const c of this.quiet.splice(floors.length - 1)) this.scene.remove(c.group);
@@ -219,7 +219,7 @@ export class Letters {
   }
   peel({ c, face = "iron", at }) {
     const y = at.y - this.floors[0];
-    this.loose.push({ c, face, mode: "off", t: 0, at: { ...at, y }, size: at.size, tone: .9 + random() * .2, p: new THREE.Vector3(at.x, y, at.z), q: spin(0, 0, at.rz ?? 0), v: [(random() - .5) * 3, 1.5 + random() * 1.5, .5 + random()], w: [3 + random() * 4, (random() - .5) * 5, (random() - .5) * 7] });
+    this.loose.push({ c, face, mode: "off", t: 0, at: { ...at, y }, size: at.size, tone: .9 + random() * .2, p: new THREE.Vector3(at.x, y, at.z), q: spin(0, 0, at.rz ?? 0), v: [(random() - .5) * 3, 1.5 + random() * 1.5, .5 + random()], w: [.5 + random() * 2.5, (random() - .5) * 4, (random() - .5) * 8] });
     const up = this.loose.filter((l) => l.mode !== "sink");     // at most CAP lie loose, the oldest sinks away
     for (const l of up.slice(0, max(0, up.length - CAP))) { if (l.body) this.world.removeRigidBody(l.body); Object.assign(l, { body: null, mode: "sink", t: 0, was: l.size }); }
   }
@@ -228,16 +228,20 @@ export class Letters {
     for (const l of [...this.front, ...this.loose]) {
       const see = (far - l.p.z) / far, c = centre(l, tmp), dx = c.x - x * see, dy = c.y + this.floors[0] - ((y - this.cam) * see + this.cam), near = 1 - hypot(dx, dy) / (l.size * .55 + .35); if (near <= 0) continue;
       if (l.mode === "body") { const m = l.body.mass() * near * k * .22; l.body.applyImpulse({ x: vx * m, y: max(0, vy) * m, z: 0 }, true); l.body.applyTorqueImpulse({ x: 0, y: 0, z: (dx * vy - dy * vx) * m * .1 }, true); }
-      else if (!l.mode || l.mode === "rest") { const s = l.sway ??= { x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0 }; s.vx += vx * k * near * .12; s.vy += vy * k * near * .12; s.vr += (dx * vy - dy * vx) * k * near * .06; }
+      else if (!l.mode || l.mode === "rest") { const s = l.sway ??= still(); s.vx += vx * k * near * .12; s.vy += vy * k * near * .12; s.vr += (dx * vy - dy * vx) * k * near * .06; }
     }
   }
   setInk(hex, from) {
     if (!from) { this.waves = []; wave.inkBase.value.set(hex); }
-    else { if (this.waves.length === 3) wave.inkBase.value.copy(this.waves.shift().ink); this.waves.push({ ink: new THREE.Color(hex), x: from.x, y: from.y, t: 0, far: hypot(this.w / 2 + Math.abs(from.x), this.h / 2 + Math.abs(from.y - this.cam)) * 1.13 + 1.2 }); }
+    else { if (this.waves.length === 3) wave.inkBase.value.copy(this.waves.shift().ink); this.waves.push({ ink: new THREE.Color(hex), x: from.x, y: from.y, t: 0, far: hypot(this.w / 2 + Math.abs(from.x), this.h / 2 + Math.abs(from.y - this.cam)) * 1.13 + .5 }); }
     this.spread(0);
   }
   spread(dt) {
-    for (const v of this.waves) v.t += dt; while (this.waves[0]?.t >= SPREAD) wave.inkBase.value.copy(this.waves.shift().ink);
+    for (const v of this.waves) {
+      const was = v.far * v.t / SPREAD, now = v.far * (v.t += dt) / SPREAD;
+      for (const l of this.front) { const c = centre(l, tmp), x = c.x - v.x, y = c.y + this.floors[0] - v.y, d = hypot(x, y) || 1; if (d > was && d <= now) { const s = l.sway ??= still(); s.vx += x / d * 1.4; s.vy += y / d * 1.4 + .8; s.vr += random() - .5; } }   // each letter gives a little as the colour reaches it
+    }
+    while (this.waves[0]?.t >= SPREAD) wave.inkBase.value.copy(this.waves.shift().ink);
     for (let i = 0; i < 3; i++) { const v = this.waves[i]; if (v) wave.waveInk.value[i].copy(v.ink); wave.waveAt.value[i].set(v?.x ?? 0, v?.y ?? 0, v ? v.far * v.t / SPREAD : -1e3); }
   }
 
@@ -245,14 +249,14 @@ export class Letters {
   async engine() { const R = await import("@dimforge/rapier3d-compat"); await R.init(); this.R = R; if (this.sets && !this.world) this.build(); }
   build() {
     const R = this.R, w = this.world = new R.World({ x: 0, y: -32, z: 0 }), wall = (y, z, b, c) => w.createCollider(R.ColliderDesc.cuboid(40, b, c).setTranslation(0, y, z).setFriction(.3));
-    wall(-.5, 0, .5, 6); wall(5, -.8, 12, 1); wall(5, 3.3, 12, 1);   // the floor, and two panes that keep the heap in front of the people
+    wall(-.46, 0, .5, 6); wall(5, -.8, 12, 1); wall(5, 3.3, 12, 1);   // the floor, and two panes that keep the heap in front of the people
     for (const l of [...this.sets[0].filter((l) => l.p.z > 0), ...this.loose.filter((l) => l.mode === "rest")]) this.stand(l);
   }
   stand(l) { const b = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(l.p.x, l.p.y, l.p.z).setRotation(l.q)); for (const c of colliders(this.R, l)) this.world.createCollider(c, b); if (l.mode) l.body = b; }
   tumble(l) {
     l.t = 0; const [vx, vy, vz] = l.v, [x, y, z] = l.w;
     if (this.world) {
-      l.mode = "body"; l.body = this.world.createRigidBody(this.R.RigidBodyDesc.dynamic().setTranslation(l.p.x, l.p.y, l.p.z).setRotation(l.q).setLinvel(vx, vy, vz).setAngvel({ x, y, z }).setLinearDamping(.3).setAngularDamping(1.5).setCcdEnabled(true));
+      l.mode = "body"; l.age = 0; l.body = this.world.createRigidBody(this.R.RigidBodyDesc.dynamic().setTranslation(l.p.x, l.p.y, l.p.z).setRotation(l.q).setLinvel(vx, vy, vz).setAngvel({ x, y, z }).setLinearDamping(.3).setAngularDamping(1.5).setCcdEnabled(true));
       for (const c of colliders(this.R, l)) this.world.createCollider(c, l.body);
     } else { const c = l.c0 = centre(l), land = min(c.y, this.top(c.x) + .1 * l.size); l.mode = "fall"; l.T = (vy + Math.sqrt(vy * vy + 64 * (c.y - land))) / 32; l.end = spin(-.35 + random() * .3, (random() - .5) * .5, z * .2); }
   }
@@ -269,15 +273,18 @@ export class Letters {
     }
     const landed = this.flying.filter((l) => l.t >= FLY); if (landed.length) this.flying = this.flying.filter((l) => l.t < FLY);
 
-    if (this.loose.some((l) => l.mode === "body" && !l.body.isSleeping())) { this.world.timestep = max(dt, 1e-3); this.world.step(); move = true; }
+    if (this.loose.some((l) => l.mode === "body" && !l.body.isSleeping())) { 
+      for (const l of this.loose) if (l.mode === "body" && (l.age += dt) < 1.2) { const v = l.body.angvel(), n = tmp.copy(Z).applyQuaternion(l.q), k = 45 * dt; l.body.setAngvel({ x: v.x + n.y * k, y: v.y - n.x * k, z: v.z }, false); }   // while it falls a letter turns its face to us, so that the heap can be read
+      this.world.timestep = max(dt, 1e-3); this.world.step(); move = true;
+    }
     for (const l of this.loose) {
       if (l.mode === "rest") continue; if (l.mode === "body") { if (!l.body.isSleeping()) { l.p.copy(l.body.translation()); l.q.copy(l.body.rotation()); } continue; }
       move = true; l.t += dt;
       if (l.mode === "off") {                                   // the top edge comes first
-        const k = min(1, l.t / .14), a = l.at, up = MID * a.size, rz = a.rz ?? 0; l.size = a.size * mix(1, GROW, ease(k)); l.thin = .2 + .8 * k; l.q.setFromAxisAngle(Z, rz).multiply(q2.setFromAxisAngle(tmp.set(1, 0, 0), .9 * k * k)); place(l, a.x - Math.sin(rz) * up, a.y + Math.cos(rz) * up + .25 * k, mix(a.z, 1.1, k * k)); if (k === 1) this.tumble(l);
+        const k = min(1, l.t / .14), a = l.at, up = MID * a.size, rz = a.rz ?? 0; l.size = a.size * mix(1, GROW, ease(k)); l.thin = .2 + .8 * k; l.q.setFromAxisAngle(Z, rz).multiply(q2.setFromAxisAngle(tmp.set(1, 0, 0), .7 * k * k)); place(l, a.x - Math.sin(rz) * up, a.y + Math.cos(rz) * up + .25 * k, mix(a.z, 1.1, k * k)); if (k === 1) this.tumble(l);
       } else if (l.mode === "fall") {
         const t = min(l.t, l.T), [vx, vy] = l.v; l.q.copy(l.end).multiply(q2.setFromAxisAngle(tmp.set(...l.w).normalize(), 5 * (1 - t / l.T))); place(l, l.c0.x + vx * t * .4, l.c0.y + vy * t - 16 * t * t, l.c0.z); if (t === l.T) { l.mode = "rest"; if (this.world) this.stand(l); }
-      } else { const k = min(1, l.t / .5); l.p.y -= dt * 3 * k; l.size = l.was * (1 - k * k); }
+      } else { const k = min(1, l.t / .5); l.p.y -= dt * k; l.size = l.was * (1 - k * k); }
     }
     this.loose = this.loose.filter((l) => l.mode !== "sink" || l.t < .5);
     for (const l of [...this.front, ...this.loose]) {

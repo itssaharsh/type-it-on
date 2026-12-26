@@ -184,3 +184,16 @@ export function cleanEdge(rgba, mask, w, h, r = 2) {
   }
   return rgba;
 }
+
+/** The photo with clean edges for a cut-out: the same picture, ready to stand on any colour. */
+export async function trim(photo, cut) {
+  if (!cut) return photo;
+  const w = photo.width, h = photo.height, x = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true });
+  x.drawImage(cut, 0, 0, w, h);
+  const m = x.getImageData(0, 0, w, h).data, mask = new Uint8Array(w * h).map((_, i) => m[i * 4]);
+  x.drawImage(photo, 0, 0);
+  const d = x.getImageData(0, 0, w, h);
+  cleanEdge(d.data, mask, w, h);
+  for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255; // the cut itself stays a picture of its own
+  return createImageBitmap(d, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+}

@@ -24,7 +24,9 @@ export class Figure {
     Object.assign(this, { x: 0, y: 0, s: 1, rz: 0, squash: 0, lift: 0, to: { x: 0, y: 0, s: 1, rz: 0, squash: 0, lift: 0 }, z: -.35, still: false });
   }
   /** Stands so that the shoulders are at (x, y) in world units and shoulder to hip measures torso units. */
-  place({ x, y, torso, z = -.35, rz = 0 }, now = false) { Object.assign(this.to, { x, y, s: torso / this.torso, rz }); this.z = z; if (now) Object.assign(this, { x, y, s: this.to.s, rz }); this.pose(0); }
+  place({ x, y, torso, z = -.35, rz = 0, floor }, now = false) { Object.assign(this.to, { x, y, s: torso / this.torso, rz }); this.z = z; if (floor !== undefined) this.cutAt(y, torso / this.torso, floor); if (now) Object.assign(this, { x, y, s: this.to.s, rz }); this.pose(0); }
+  /** Nothing of a person is seen below the shelf they stand on. */
+  cutAt(y, s, floor) { const { w, h } = this.print, row = Math.min(h, this.shoulder + (y - floor) / s), { position: p, uv } = this.group.children[0].geometry.attributes; for (const i of [2, 3]) { p.setY(i, h / 2 - row); uv.setY(i, row / h); } p.needsUpdate = uv.needsUpdate = true; }
   /** Falls from above; resolves when it lands. */
   fall(from) { this.lift = from; this.to.lift = 0; this.drop = { v: 0 }; return new Promise((r) => (this.drop.done = r)); }
   /** A letter lands: the person gives a little. side runs from -1 to 1 over the chest. */

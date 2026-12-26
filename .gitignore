@@ -6,6 +6,7 @@ __pycache__
 !.env.example
 .vercel
 public/js
+public/vision
 public/tmp
 qa
 design/concepts/*/out
