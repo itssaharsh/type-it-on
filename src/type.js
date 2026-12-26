@@ -40,8 +40,8 @@ export function set(design, measure) {
   return { size, letters: out, lines, face: f };
 }
 
-/** Paints placed letters: each {c, x, y, size, a} with a from 0 (not there) to 1. */
+/** Paints placed letters: each {c, x, y, size, a} with a from 0 (not there) to 1; a letter may have its own face and ink while the word changes. */
 export function paint(ctx, face, ink, placed) {
-  const u = ctx.canvas.width / PRINT.w; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; let px = 0;
-  for (const l of placed) { if (l.a <= 0) continue; if (l.size !== px) ctx.font = fontOf(face, (px = l.size) * u); ctx.globalAlpha = Math.min(1, l.a); ctx.fillText(l.c, l.x * u, l.y * u); } ctx.globalAlpha = 1;
+  const u = ctx.canvas.width / PRINT.w; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; let font = "";
+  for (const l of placed) { if (l.a <= 0) continue; const f = fontOf(l.face ?? face, l.size * u); if (f !== font) ctx.font = font = f; ctx.fillStyle = l.ink ?? ink; ctx.globalAlpha = Math.min(1, l.a); ctx.fillText(l.c, l.x * u, l.y * u); } ctx.globalAlpha = 1;
 }

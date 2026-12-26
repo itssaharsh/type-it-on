@@ -1,0 +1,98 @@
+/* Stop 5. One ink owns the field; names in felt letters, sizes on woven tags. Fonts come from the page. */
+.order {
+  --ink: #d3190f;
+  --dark: color-mix(in oklab, var(--ink) 55%, black);
+  position: relative; isolation: isolate; overflow: clip;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start;
+  min-height: 100vh; min-height: 100svh;
+  padding: 72px 16px 150px;
+  background: var(--ink); color: #fff;
+  font: 600 16px/1.35 Archivo, sans-serif;
+}
+.order *, .order *::before { box-sizing: border-box; margin: 0; }
+.order [hidden] { display: none; }
+.order h2 { font: 400 clamp(46px, 13vw, 96px)/.95 Caprasimo, serif; letter-spacing: -.022em; text-wrap: balance; text-shadow: 0 5px 0 var(--dark); }
+.order input, .order button { font: inherit; color: inherit; }
+.order button { min-height: 44px; border: 0; border-radius: 3px; cursor: pointer; }
+.order button:active { translate: 0 2px; }
+.order :is(button, input):focus-visible, .order .ov-sizes input:focus-visible + span { outline: 3px solid #fff; outline-offset: 0; box-shadow: 0 0 0 5px #1b1b20; }
+.order input[type="text"] { border: 0; border-radius: 3px; background: transparent; min-width: 0; text-overflow: ellipsis; }
+.ov-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ov-group { display: flex; align-items: baseline; gap: 10px; margin-top: 16px; }
+.order .ov-group input { flex: 1; min-height: 44px; font: 400 26px/1.2 Caprasimo, serif; border-bottom: 2px dashed #fff9; border-radius: 0; }
+.ov-group input::placeholder { color: #fffc; }
+
+.ov-people { list-style: none; padding: 0; }
+.ov-people li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;
+  padding: 8px 0 14px; animation: ov-pop .32s cubic-bezier(.2, 1.6, .4, 1) backwards;
+}
+.order .ov-name { min-height: 48px; width: 100%; font: 400 34px/1.2 Caprasimo, serif; letter-spacing: -.015em; text-shadow: 0 3px 0 var(--dark); }
+.order .ov-remove { background: none; min-width: 44px; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+
+.ov-sizes { grid-column: 1 / -1; display: flex; gap: 5px; border: 0; padding: 0; min-width: 0; }
+.ov-sizes label { position: relative; flex: 1; max-width: 52px; cursor: pointer; }
+.ov-sizes input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* a woven size tag: folded top edge, a stitch under it */
+.ov-sizes span {
+  display: grid; place-items: center; height: 46px; padding-top: 4px; border-radius: 2px 2px 4px 4px;
+  font-size: 14px; background: var(--dark); box-shadow: inset 0 5px 0 #0003;
+  background-image: repeating-linear-gradient(90deg, #ffffff0a 0 1px, transparent 1px 3px);
+  position: relative;
+}
+.ov-sizes span::before { content: ""; position: absolute; top: 9px; left: 6px; right: 6px; border-top: 2px dashed #fff6; }
+.ov-sizes input:checked + span { background-color: #fff; color: var(--dark); font-size: 17px; font-weight: 900; translate: 0 -4px; box-shadow: inset 0 5px 0 #0000000d, 0 7px 12px #0006; }
+.ov-sizes input:checked + span::before { border-color: var(--ink); }
+
+/* the woven label carries the one thing to do */
+.ov-label {
+  position: relative; display: flex; align-items: center; gap: 8px; scroll-margin: 90px;
+  margin-top: 8px; padding: 10px 10px 10px 28px; border-radius: 3px;
+  background: linear-gradient(#fff, #f4eeee); color: #2a0b08; box-shadow: 0 2px 2px #0005, 0 14px 28px #0006;
+}
+.ov-label::before { content: ""; position: absolute; top: 9px; bottom: 9px; left: 12px; border-left: 2px dashed var(--ink); }
+.order .ov-label input { flex: 1; min-height: 48px; font: 400 26px/1.2 Caprasimo, serif; caret-color: var(--ink); }
+.ov-label input::placeholder { color: #2a0b0899; }
+.order .ov-label button { min-width: 64px; background: var(--ink); color: #fff; }
+.order .ov-label :focus-visible { outline: 3px solid var(--dark); box-shadow: none; }
+
+.ov-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 14px; margin-bottom: 8px; border-radius: 3px; background: var(--dark); overflow-wrap: anywhere; }
+.order .ov-undo button { background: #fff; color: var(--dark); padding: 0 18px; }
+
+.ov-sum { display: grid; gap: 14px; align-content: start; }
+.ov-count { font: 400 30px/1.12 Caprasimo, serif; text-wrap: balance; overflow-wrap: anywhere; }
+.ov-files { display: flex; flex-wrap: wrap; gap: 10px; }
+.order .ov-files button { flex: 1 1 140px; padding: 6px 16px; background: #fff; color: var(--dark); font: 400 19px/1.15 Caprasimo, serif; box-shadow: 0 8px 16px #0005; }
+.order .ov-files button:nth-child(n + 3) { flex-basis: 100%; }
+.order .ov-files button[aria-disabled="true"] { opacity: .5; cursor: default; box-shadow: none; }
+.order .ov-files button[aria-busy="true"] { cursor: progress; background: var(--dark); color: #fff; }
+.ov-note:empty { display: none; }
+.order .ov-link { min-height: 44px; padding: 0 10px; background: var(--dark) !important; }
+.ov-small { font-size: 14px; max-width: 34ch; }
+
+.ov-heap { position: absolute; z-index: -1; left: -30px; right: -30px; bottom: 0; height: 150px; pointer-events: none; user-select: none; }
+.ov-heap span {
+  position: absolute; translate: -50% 0; font: 400 112px/1 Caprasimo, serif;
+  color: color-mix(in oklab, var(--ink) 88%, white);
+  text-shadow: 0 1px 0 color-mix(in oklab, var(--ink) 80%, black), 0 4px 0 var(--dark), -3px -2px 12px #0004, 0 14px 22px #0007;
+}
+.ov-heap span:nth-child(3n) { color: var(--ink); }
+.ov-heap span:nth-child(3n + 1) { color: color-mix(in oklab, var(--ink) 78%, black); font-size: 138px; }
+
+@media (min-width: 900px) {
+  .order { grid-template: "head people" auto "sum people" 1fr / minmax(0, 5fr) minmax(0, 7fr); column-gap: 64px; padding: 80px 56px 170px; }
+  .order header { grid-area: head; }
+  .ov-list { grid-area: people; }
+  .ov-sum { grid-area: sum; position: sticky; top: 24px; align-self: start; }
+  .ov-people li { grid-template-columns: minmax(0, 1fr) auto auto; padding: 7px 0; }
+  .ov-sizes { grid-column: auto; grid-row: 1; grid-column-start: 2; }
+  .ov-sizes label { width: 48px; flex: none; }
+  .ov-remove { grid-row: 1; grid-column: 3; }
+  .ov-count { font-size: 38px; }
+  .ov-heap { height: 180px; }
+}
+@keyframes ov-pop { from { opacity: 0; scale: .92; translate: 0 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .ov-people li { animation: none; }
+}

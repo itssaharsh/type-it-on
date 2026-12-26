@@ -1,0 +1,2 @@
+import test from "node:test"; import assert from "node:assert/strict"; import { shiftOf } from "../src/compare.js";
+test("finds how far the words moved", () => { const w = 90, h = 80, a = new Float32Array(w * h), b = new Float32Array(w * h); for (const [x, y] of [[40, 40], [41, 40], [44, 38], [50, 45], [39, 47]]) { a[y * w + x] = .4; b[(y + 5) * w + x - 7] = .3; } const s = shiftOf(a, b, w, h); assert.deepEqual([s.x, s.y], [-7, 5]); assert.ok(s.same > .99); });
