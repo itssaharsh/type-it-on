@@ -1,6 +1,6 @@
 // Prints the design onto a person's own photo, through the map that their one try-on gave us.
 import * as THREE from "three";
-import { PRINT } from "./design.js";
+import { PRINT } from "./type.js";
 
 const lin = (v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Three box passes, close to a Gaussian.
