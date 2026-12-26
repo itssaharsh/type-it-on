@@ -7,7 +7,7 @@ import { Figure } from "./figure.js";
 import { Stage } from "./stage.js";
 import { lineUp, places } from "./cast.js";
 import { Words, measure, sheet, inkTexture, inkCanvas } from "./words.js";
-import { apart, inch as pxPerInch } from "./compare.js";
+import { apart, inch as pxPerInch, SAME } from "./compare.js";
 import { drawnByClothsy, isOpen } from "./check.js";
 import { look as findPerson, maskPng, trim } from "./vision.js";
 import { savedPeople, savePerson, forgetPerson } from "./people.js";
@@ -93,7 +93,7 @@ async function laterStops(p) {
 const dressed = (p, photo, inkTexture, cut = p.images.cut) => { const f = new Figure(new PersonPrint(stage.gl, { photo, shirt: p.images.mask, cut, map: p.map, inkTexture }), { landmarks: p.landmarks }); scene.add(f.group); return f; };
 /** Our picture and Clothsy's own beside each other, and how far apart their words sit. */
 function pair(p, theirs, cut, words) { for (const f of sets[3]) { scene.remove(f.group); f.print.dispose(); } sets[3] = [dressed(p, p.images.clean, inkTexture(words)), dressed(p, theirs, inkTexture(inkCanvas(8)), cut)]; for (const f of sets[3]) f.still = true; return apart(sets[3][0].print, sets[3][1].print, words); }
-const far = (d) => (d.same < .25 ? "These two differ too much to measure." : "The words sit " + Math.round(d.mm) + " mm apart.");
+const far = (d) => (d.same < SAME ? "Clothsy drew something else here, so there is nothing to measure." : "The words sit " + Math.round(d.mm) + " mm apart.");
 
 // Clothsy draws your own words on you.
 const askBar = $("#ask"), told = askBar.firstElementChild, go = askBar.lastElementChild; let drawing = false, drawn = "";
@@ -114,6 +114,7 @@ const glass = { x: 0, y: 0, by: -9 }, pointer = { x: 0, y: 0 };
 function lens(dt) {
   if (!sets[3].length || !inSight(3)) return; const [a] = sets[3], idle = clock - glass.by > 2.5; let goal;
   if (idle) { const t = clock * .55, [x, y] = a.print.where(6 + 4.2 * Math.sin(t), 3.4 + 2.4 * Math.sin(t * .5)); goal = [x, y]; } else { const f = sets[3].reduce((m, f) => (Math.abs(f.group.position.x - pointer.wx) < Math.abs(m.group.position.x - pointer.wx) ? f : m)); goal = [(pointer.wx - f.group.position.x) / f.group.scale.x + f.print.w / 2, f.print.h / 2 - (pointer.wy - f.group.position.y) / f.group.scale.y]; }
+  const [l] = a.print.where(0, 7), [r] = a.print.where(12, 7), [, top] = a.print.where(6, 0), [, low] = a.print.where(6, 13); goal = [Math.min(r, Math.max(l, goal[0])), Math.min(low, Math.max(top, goal[1]))];
   const k = 1 - Math.exp(-dt * 12); glass.x += (goal[0] - glass.x) * k; glass.y += (goal[1] - glass.y) * k; for (const f of sets[3]) f.material.uniforms.loupe.value.set(glass.x, glass.y, a.torso * .17, 2.1);
 }
 addEventListener("pointermove", (e) => { stage.look.x = (e.clientX / W - .5) * .5; stage.look.y = (.5 - e.clientY / H) * .22; const a = stage.at(e.clientX, e.clientY, 0, 0), y = a.y + (stage.stops[0].top - scroll) / 100; letters?.poke(a.x, y, e.movementX / 100, -e.movementY / 100); const k = (stage.D + .35) / stage.D; pointer.wx = (e.clientX - W / 2) / 100 * k; pointer.wy = -scroll / 100 + (H / 2 - e.clientY) / 100 * k; if (inSight(3)) glass.by = clock; }, { passive: true });
