@@ -16,14 +16,18 @@ const spots = phone ? [[150, 640], [205, 645], [262, 640]] : [[215, 600], [290, 
 if (s === "flight") { spots.forEach(([x, y], i) => L.fly({ c: "SWEARE"[i], to: chest(x, y) })); L.step(t); }
 if (s === "peel") { if (Q.has("engine")) await L.engine(); const n = +(Q.get("n") ?? 6); for (let i = 0; i < n; i++) { const [x, y] = spots[i % spots.length]; L.peel({ c: "SORYWELAT"[i % 9], at: chest(x, y) }); if (n > 6) run(.08); } run(t); }
 if (s === "ink") { L.setInk(INKS.blue, { x: X(phone ? 300 : 1100), y: Y(H - 90) }); L.step(t); }
+if (s === "poke") for (let i = 0; i < 6; i++) { L.poke(X(400 + i * 40), Y(800), .4, .07); L.step(1 / 60); }
 if (s === "floor") { cam.position.y = -h * 1.5 + h / 2 - +(Q.get("up") ?? 0); L.step(0, cam.position.y); }
 if (s === "words") for (const [i, [face, text]] of [["iron", "SORRY&?"], ["block", "WE’RE8G"], ["tall", "LATE$RQS"]].entries()) { let x = -6; for (const c of text) { const m = letterMesh(c, face, 3.4, .5); if (!m) { console.warn("no " + c); continue; } const b = m.geometry.boundingBox; m.position.set(x - b.min.x * 3.4, 1.6 - i * 2.8, -1.5); x += (b.max.x - b.min.x) * 3.4 + .12; S.add(m); } }
 if (Q.has("crop")) { const [x, y, k] = Q.get("crop").split(",").map(Number); cam.setViewOffset(W, H, x, y, W / k, H / k); }
 const count = () => r.info.render.triangles, cost = { letters: L.heap.length + L.loose.length };
 r.shadowMap.enabled = false; key.castShadow = false; r.render(S, cam); cost.once = count(); r.shadowMap.enabled = key.castShadow = true; r.render(S, cam); cost.withShadows = count(); cost.calls = r.info.render.calls;
 if (s === "cost") {
-  await L.engine(); for (let i = 0; i < 70; i++) { const [x, y] = spots[i % spots.length]; L.peel({ c: "SORYWELAT"[i % 9], at: chest(x, y) }); run(.05); }
+  await L.engine(); const sorted = (n) => { const t = []; for (let i = 0; i < n; i++) { const a = performance.now(); L.step(1 / 60); t.push(performance.now() - a); } cost.worst = t.map((x, i) => [i, +x.toFixed(1)]).sort((a, b) => b[1] - a[1]).slice(0, 5).join(" "); t.sort((a, b) => a - b); return [t[n >> 1], t[n * .95 | 0], t.at(-1)].map((x) => +x.toFixed(1)); };
+  for (let i = 0; i < 42; i++) { const [x, y] = spots[i % spots.length]; L.peel({ c: "SORYWELAT"[i % 9], at: chest(x + (i % 7) * 12 - 40, y - 60 + (i % 5) * 25) }); } cost.burst42 = sorted(120);
+  for (let i = 0; i < 70; i++) { const [x, y] = spots[i % spots.length]; L.peel({ c: "SORYWELAT"[i % 9], at: chest(x, y) }); run(.05); }
   const times = []; for (let i = 0; i < 900; i++) { const a = performance.now(); const on = L.step(1 / 60); times.push(performance.now() - a); if (!on) { cost.stillAfter = i / 60; break; } } times.sort((a, b) => a - b); cost.stepMedian = times[times.length >> 1]; cost.step95 = times[times.length * .95 | 0]; cost.stepMax = times.at(-1);
+  const px = new Uint8Array(4), gl = r.getContext(), draw = [[], []]; for (let i = 0; i < 12; i++) { const a = performance.now(); L.dirty = true; L.step(1 / 60); r.render(S, cam); draw[0].push(performance.now() - a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); draw[1].push(performance.now() - a); } [cost.renderCall, cost.renderDone] = draw.map((d) => d.sort((a, b) => a - b)[6]); cost.all = count();
   r.render(S, cam); cost.heights = L.loose.reduce((m, l) => Math.max(m, l.p.y), 0); cost.z = [Math.min(...L.loose.map((l) => l.p.z)), Math.max(...L.loose.map((l) => l.p.z))];
 }
 console.warn(JSON.stringify(cost)); window.ready = true;

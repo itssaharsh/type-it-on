@@ -63,8 +63,11 @@
 .ov-sum { display: grid; gap: 14px; align-content: start; }
 .ov-count { font: 400 30px/1.12 Caprasimo, serif; text-wrap: balance; overflow-wrap: anywhere; }
 .ov-files { display: flex; flex-wrap: wrap; gap: 10px; }
-.order .ov-files button { flex: 1 1 140px; padding: 6px 16px; background: #fff; color: var(--dark); font: 400 19px/1.15 Caprasimo, serif; box-shadow: 0 8px 16px #0005; }
-.order .ov-files button:nth-child(n + 3) { flex-basis: 100%; }
+/* woven tags again, stitched all around */
+.order .ov-files button { flex: 1 1 230px; display: grid; gap: 4px; align-content: start; padding: 17px 20px 16px; text-align: left; background: linear-gradient(#fff, #f4eeee); color: #2a0b08; font: 400 23px/1.05 Caprasimo, serif; letter-spacing: -.01em; outline: 2px dashed var(--ink); outline-offset: -8px; box-shadow: 0 2px 2px #0005, 0 12px 22px #0005; transition: translate .2s cubic-bezier(.3, 1.7, .5, 1), rotate .2s cubic-bezier(.3, 1.7, .5, 1); }
+.order .ov-files button::after { content: attr(data-what); font: 600 14px/1.25 Archivo, sans-serif; letter-spacing: 0; }
+.order .ov-files button:focus-visible { outline: 3px solid #fff; outline-offset: 0; }
+.order .ov-files button:hover { translate: 0 -3px; rotate: -.6deg; }
 .order .ov-files button[aria-disabled="true"] { opacity: .5; cursor: default; box-shadow: none; }
 .order .ov-files button[aria-busy="true"] { cursor: progress; background: var(--dark); color: #fff; }
 .ov-note:empty { display: none; }

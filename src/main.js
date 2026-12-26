@@ -26,11 +26,11 @@ const fontsReady = Promise.all([...Object.values(FACES).map((f) => document.font
 const people = []; let line = [], scroll = 0, W = 0, H = 0, tries = new Set(), rest = 0, own = false, ready = false;
 
 // Letters go to every chest in sight.
-const inSight = (stop) => Math.abs(scroll - (stage.stops?.[stop].top ?? 0)) < H * .8;
+const inSight = (stop) => { const s = stage.stops?.[stop] ?? { top: 0, height: H }; return scroll > s.top - H * .8 && scroll < s.top + s.height - H * .2; };
 const chests = () => [0, 1, 4].filter(inSight).flatMap((k) => sets[k]).filter((f) => !f.away);
-const spot = (f, l, m = l) => { const p = f.where(m.x, m.y); return { x: p.x, y: p.y, z: p.z, rz: p.rz, size: m.size * p.inch }; };
+const spot = (f, l) => { const p = f.where(l.x, l.y); return { x: p.x, y: p.y, z: p.z, rz: p.rz, wide: p.wide, size: l.size * p.inch }; };
 const words = new Words(design, { calm, landed: (l) => { for (const f of chests()) f.thump((l.x - 6) / 6, .5); },
-  fly: (l, delay, land) => { const all = chests(); if (!all.length || !letters) return land(); let left = 1; all.forEach((f, i) => letters.fly({ c: l.c, face: faceName(l.face), to: () => spot(f, l, l.to), delay: delay * 1000, onLand: () => { if (left-- === 1) land(); } })); },
+  fly: (l, delay, land) => { const all = chests(); if (!all.length || !letters) return land(); let left = 1; all.forEach((f, i) => letters.fly({ c: l.c, face: faceName(l.face), to: () => spot(f, l), delay: delay * 1000, onLand: () => { if (left-- === 1) land(); } })); },
   peel: (l) => { for (const f of chests()) letters?.peel({ c: l.c, face: faceName(l.face), at: spot(f, l) }); } });
 const faceName = (f) => Object.keys(FACES).find((k) => FACES[k] === f);
 let letters = null, sharpest = 1.75; const sets = [[], [], [], [], []];                              // the people of each stop
@@ -52,13 +52,13 @@ function castAll() {
 
 // ---- Layout -------------------------------------------------------------------------------------------------
 function layout(now = true) {
-  W = root.clientWidth; H = innerHeight; const phone = W < 760; stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 1 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
+  W = root.clientWidth; H = innerHeight; const phone = W < 760; stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 2 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
   const put = (f, slot, stop, z = -.35) => { const a = stage.at(slot.x, slot.y, stop, z - (slot.back ?? 0)); f.place({ x: a.x, y: a.y, torso: slot.torso * a.k, z: z - (slot.back ?? 0), rz: slot.rz ?? 0, floor: stage.floors[stop] }, now); };
   places(line.length, W, H).forEach((s, i) => { put(sets[0][i], s, 0); const b = document.querySelector('.who[data-id="' + line[i].id + '"]'); if (b) { const half = Math.min(80, b.offsetWidth / 2); b.style.left = Math.min(W - half - 6, Math.max(half + 6, s.x)) + "px"; b.style.top = Math.max(120, s.y - s.torso * (phone ? .5 : .5) - b.offsetHeight * .5) + "px"; } });
   places(line.length, W, H, { big: 1.08 }).forEach((s, i) => put(sets[1][i], { ...s, y: s.y + H * (phone ? -.02 : .05) }, 1));
   const u = Math.min(H / 900, W / 1300), last = sections[4], foot = last.offsetHeight, room = parseFloat(getComputedStyle(last).paddingBottom);
-  places(line.length, W, room * 1.12, { big: phone ? .66 : 1 }).forEach((s, i) => put(sets[4][i], { ...s, y: s.y + foot - room * 1.12 - (phone ? 50 : 70) }, 4));
-  if (sets[2].length) { const s = phone ? { x: W * .74, y: H * .56, torso: W * .56 } : { x: W * .81, y: H * .985 - 420 * u, torso: 420 * u }; put(sets[2][0], s, 2); const px = phone ? W * .0165 : 17.5 * u, x = phone ? W * .25 : W * .53, y = phone ? H * .6 : H * .56, a = stage.at(x, y, 2, -.2); flat.position.set(a.x, a.y, -.2); flat.scale.setScalar(px * a.k); const el = $("#flat"); Object.assign(el.style, { left: x - 6 * px + "px", top: y + (333.33 / 42.667 - 18.75) * px + "px", width: 12 * px + "px", height: 15 * px + "px" }); }
+  places(line.length, W, room * 1.12, { big: phone ? .66 : 1 }).forEach((s, i) => put(sets[4][i], { ...s, y: s.y + foot - room * 1.12 - (phone ? 88 : 70) }, 4));
+  if (sets[2].length) { const s = phone ? { x: W * .755, y: H * .56, torso: W * .56 } : { x: W * .81, y: H * .985 - 420 * u, torso: 420 * u }; put(sets[2][0], s, 2); const px = phone ? W * .0155 : 16 * u, x = phone ? W * .245 : W * .482, y = phone ? H * .6 : H * .56, a = stage.at(x, y, 2, -.2); flat.position.set(a.x, a.y, -.2); flat.scale.setScalar(px * a.k); const el = $("#flat"); Object.assign(el.style, { left: x - 6 * px + "px", top: y + (333.33 / 42.667 - 18.75) * px + "px", width: 12 * px + "px", height: 15 * px + "px" }); }
   if (sets[3].length) { const t = phone ? W * .6 : 385 * u, y = H * (phone ? .87 : .96) - t; sets[3].forEach((f, i) => { const x = W * (phone ? [.27, .75][i] : [.55, .835][i]); put(f, { x, y, torso: t }, 3); const el = $(i ? ".under.theirs" : ".under.ours"); el.style.left = x + "px"; el.style.top = y + t * (phone ? .6 : .66) + "px"; }); }
   buildBig();
 }
@@ -78,7 +78,7 @@ function buildBig() {
 
 // ---- One try-on each: the same letter on the flat shirt and on the chest -------------------------------------
 const spotCanvas = inkCanvas(600), spotTexture = inkTexture(spotCanvas), spotOnFlat = inkTexture(spotCanvas), hold = { x: 6, y: 5, tx: 6, ty: 5, by: 0 }; let flat = new THREE.Group();
-function drawSpot() { const c = [...tidy(words.text)].find((x) => /\S/.test(x))?.toUpperCase() ?? "A", f = set(words.design, measure).face; paint(spotCanvas.getContext("2d"), f, design.ink, [{ c, x: hold.x, y: hold.y + 1.05, size: 3, a: 1 }]); spotTexture.needsUpdate = spotOnFlat.needsUpdate = true; for (const s of sets[2]) s.print.draw(); }
+function drawSpot() { const c = [...tidy(words.text)].find((x) => /\S/.test(x))?.toUpperCase() ?? "A", f = set(words.design, measure).face; const x = spotCanvas.getContext("2d"), n = 50; paint(x, f, "#ffffff", [{ c, x: hold.x, y: hold.y + 1.05, size: 3, a: 1 }]); x.save(); x.globalCompositeOperation = "destination-over"; x.beginPath(); x.arc(hold.x * n, hold.y * n, 1.8 * n, 0, 7); x.fillStyle = design.ink; x.fill(); x.restore(); spotTexture.needsUpdate = spotOnFlat.needsUpdate = true; for (const s of sets[2]) s.print.draw(); }
 $("#flat").addEventListener("pointermove", (e) => { const b = e.currentTarget.getBoundingClientRect(); hold.tx = (e.clientX - b.left) / b.width * PRINT.w; hold.ty = (e.clientY - b.top) / b.height * PRINT.h; hold.by = clock; });
 
 async function laterStops(p) {
@@ -86,9 +86,9 @@ async function laterStops(p) {
   const map = new THREE.Texture(drawing); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true; const inch = 1600 / 42.6667, g = new THREE.PlaneGeometry(inch, inch); for (let i = 0; i < 4; i++) g.attributes.uv.setY(i, 1 - g.attributes.uv.getY(i));
   const cloth = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: .4 })); cloth.castShadow = true; cloth.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .5 });
   const over = new THREE.Mesh(new THREE.PlaneGeometry(PRINT.w, PRINT.h), new THREE.MeshBasicMaterial({ map: spotOnFlat, transparent: true, depthWrite: false })); spotOnFlat.colorSpace = THREE.SRGBColorSpace; over.material.premultipliedAlpha = true; over.position.set(0, inch / 2 - 333.33 / 42.6667 - PRINT.h / 2, .02); over.renderOrder = 3; flat.add(cloth, over); scene.add(flat);
-  sets[2] = [dressed(p, worn, spotTexture, cutMeasured)]; await breath(); const c = inkCanvas(1200); c.getContext("2d").drawImage(check, 0, 0); await pair(p, theirs, cutTheirs, c); const d = p.clothsy.apart, r = p.clothsy.read;
-  $("#marks").textContent = p.fit.inPrintArea + " marks found on " + p.name + "’s chest. A letter lands within " + Math.max(1, Math.round(p.fit.heldOutPx / pxPerInch(sets[2][0].print) * 25.4)) + " mm.";
-  $("#gap").textContent = far(d) + " " + r.ours + " of " + r.of + " letters read on ours, " + r.theirs + " on Clothsy’s."; laterStops.d = d; drawSpot(); layout(); warm(2, 3);
+  sets[2] = [dressed(p, worn, spotTexture, cutMeasured)]; await breath(); const c = inkCanvas(1200); c.getContext("2d").drawImage(check, 0, 0); await pair(p, theirs, cutTheirs, c); const d = p.clothsy.apart;
+  $("#marks").textContent = p.fit.inPrintArea + " marks found on " + p.name + "’s chest. Hide one, and we guess its place to about " + Math.max(1, Math.round(p.fit.heldOutPx / pxPerInch(sets[2][0].print) * 25.4)) + " mm.";
+  $("#gap").textContent = far(d); laterStops.d = d; drawSpot(); layout(); warm(2, 3);
 }
 const breath = () => new Promise((r) => setTimeout(r));      // lets the page draw between two heavy steps
 const dressed = (p, photo, inkTexture, cut = p.images.cut) => { const f = new Figure(new PersonPrint(stage.gl, { photo, shirt: p.images.mask, cut, map: p.map, inkTexture }), { landmarks: p.landmarks }); f.group.visible = false; scene.add(f.group); return f; };
@@ -98,7 +98,7 @@ async function pair(p, theirs, cut, words) {
   for (const f of sets[3]) { scene.remove(f.group); f.print.dispose(); } sets[3] = two; two.words = words;
 }
 const measured = () => apart(sets[3][0].print, sets[3][1].print, sets[3].words);
-const far = (d) => (d.same < SAME ? "Clothsy drew something else here, so there is nothing to measure." : "The words sit " + Math.round(d.mm) + " mm apart.");
+const far = (d) => (d.same < SAME ? "Clothsy drew something else here, so there is nothing to measure." : d.mm < 3 ? "The words sit in the same place." : "Clothsy sets the words " + Math.round(d.mm) + " mm " + (Math.abs(d.y) >= Math.abs(d.x) ? (d.y > 0 ? "lower" : "higher") : d.x > 0 ? "to the right" : "to the left") + (d.mm < 25 ? ", about a finger’s width." : "."));
 
 // Clothsy draws your own words on you.
 const askBar = $("#ask"), told = askBar.firstElementChild, go = askBar.lastElementChild; let drawing = false, drawn = "";
@@ -115,18 +115,18 @@ go.addEventListener("click", async () => {
 });
 
 // The same magnifying glass on both pictures.
-const glass = { x: 0, y: 0, by: -9 }, pointer = { x: 0, y: 0 };
+const glass = { x: 0, y: 0, r: 0, goal: null }, pointer = {};
 function lens(dt) {
-  if (!sets[3].length || !inSight(3)) return; const [a] = sets[3], t = clock * .55; let goal = a.print.where(6 + 4.2 * Math.sin(t), 3.4 + 2.4 * Math.sin(t * .5));
-  // It follows the pointer over the print, and goes its own way when the pointer rests or is elsewhere.
-  if (clock - glass.by < 2.5) { const f = sets[3].reduce((m, f) => (Math.abs(f.group.position.x - pointer.wx) < Math.abs(m.group.position.x - pointer.wx) ? f : m)), x = (pointer.wx - f.group.position.x) / f.group.scale.x + f.print.w / 2, y = f.print.h / 2 - (pointer.wy - f.group.position.y) / f.group.scale.y, [l, top] = a.print.where(0, 0), [r, low] = a.print.where(12, 11); if (x > l && x < r && y > top && y < low) goal = [x, y]; }
-  const k = 1 - Math.exp(-dt * 12); glass.x += (goal[0] - glass.x) * k; glass.y += (goal[1] - glass.y) * k; for (const f of sets[3]) f.material.uniforms.loupe.value.set(glass.x, glass.y, a.torso * .17, 2.1);
+  if (!sets[3].length || !inSight(3)) return; const [a] = sets[3], f = sets[3].reduce((m, f) => (Math.abs(f.group.position.x - pointer.wx) < Math.abs(m.group.position.x - pointer.wx) ? f : m)), x = (pointer.wx - f.group.position.x) / f.group.scale.x + f.print.w / 2, y = f.print.h / 2 - (pointer.wy - f.group.position.y) / f.group.scale.y, [l, top] = a.print.where(0, 0), [r, low] = a.print.where(12, 11);
+  const over = x > l && x < r && y > top && y < low, k = 1 - Math.exp(-dt * 12); if (over) { if (glass.r < .02) Object.assign(glass, { x, y }); glass.x += (x - glass.x) * k; glass.y += (y - glass.y) * k; } glass.r += ((over ? .17 : 0) - glass.r) * k; if (glass.r < .004) glass.r = 0; for (const f of sets[3]) f.material.uniforms.loupe.value.set(glass.x, glass.y, a.torso * glass.r, 1.9);
 }
-addEventListener("pointermove", (e) => { stage.look.x = (e.clientX / W - .5) * .5; stage.look.y = (.5 - e.clientY / H) * .22; const a = stage.at(e.clientX, e.clientY, 0, 0), y = a.y + (stage.stops[0].top - scroll) / 100; letters?.poke(a.x, y, e.movementX / 100, -e.movementY / 100); const k = (stage.D + .35) / stage.D; pointer.wx = (e.clientX - W / 2) / 100 * k; pointer.wy = -scroll / 100 + (H / 2 - e.clientY) / 100 * k; if (inSight(3)) glass.by = clock; }, { passive: true });
+addEventListener("pointermove", (e) => { stage.look.x = (e.clientX / W - .5) * .5; stage.look.y = (.5 - e.clientY / H) * .22; const a = stage.at(e.clientX, e.clientY, 0, 0), y = a.y + (stage.stops[0].top - scroll) / 100; letters?.poke(a.x, y, e.movementX / 100, -e.movementY / 100); const k = (stage.D + .35) / stage.D; pointer.wx = (e.clientX - W / 2) / 100 * k; pointer.wy = -scroll / 100 + (H / 2 - e.clientY) / 100 * k; }, { passive: true });
 
 // ---- Typing, colour, face -------------------------------------------------------------------------------------
 function say(text, { byHand = true } = {}) { if (byHand) own = true; design.text = tidy(text); words.change({ text }); rest = clock; askAgain(); order?.update({ people, design: words.design, group }); }
 input.addEventListener("input", () => say(input.value)); input.addEventListener("focus", () => { if (!own) { own = true; input.select(); } });
+// Nobody has to find the field first: any letter starts it.
+addEventListener("keydown", (e) => { if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement === document.body && (inSight(0) || inSight(1))) input.focus({ preventScroll: true }); });
 $("#words").addEventListener("submit", (e) => { e.preventDefault(); input.blur(); });
 for (const b of document.querySelectorAll(".try")) b.addEventListener("click", () => { const t = b.textContent, was = tidy(input.value); own = true; input.value = t; say(t); b.textContent = was.trim() || START; });
 async function type(text, pace = .075) { for (const c of split(text)) { if (own) return; input.value += c; say(input.value, { byHand: false }); await wait(pace * (c === " " ? 1.6 : 1)); } }
@@ -146,20 +146,23 @@ function recast() { castAll(); layout(); askAgain(); for (const b of document.qu
 /** Everybody in their shirt, for the group chat. */
 async function picture() { const y = scroll; for (const f of sets[0]) f.group.visible = true; stage.step(0, stage.stops[0].top); stage.render(); const s = stage.gl.domElement, c = document.createElement("canvas"); c.width = s.width; c.height = s.height; const x = c.getContext("2d"); x.fillStyle = design.ink; x.fillRect(0, 0, c.width, c.height); x.drawImage(s, 0, 0); stage.step(0, y); stage.render(); return c; }
 
+const IDEAS = "Ten ideas on six people would take 60 try-⁠ons. Here it takes six, and six more to check the winner.";
+
 // ---- The clock ------------------------------------------------------------------------------------------------
 function tick(dt) {
   clock += dt; for (let i = later.length - 1; i >= 0; i--) if (later[i][0] <= clock) later.splice(i, 1)[0][1](); scroll = window.scrollY; let busy = stage.step(dt, scroll) || words.dirty;
-  if (letters?.step(dt, stage.y)) busy = true; if (words.step(dt)) { busy = true; for (const p of prints.values()) if (p !== "x") p.draw(); }
   sets.forEach((s, k) => { const on = inSight(k); for (const f of s) { f.group.visible = on; if ((on || f.drop) && f.step(dt, calm() ? 0 : clock)) busy = true; } }); big.visible = inSight(1); for (const f of extra) f.step(dt, 0);
+  // First the people, then the letters that fly to them, then the print: so nothing trails by a frame.
+  if (letters?.step(dt, stage.y)) busy = true; if (words.step(dt)) { busy = true; for (const p of prints.values()) p.draw(); }
   if (inSight(2) && sets[2].length) { flat.visible = true; if (clock - hold.by > 2.5 && !calm()) { hold.tx = 6 + 4.1 * Math.sin(clock * .8); hold.ty = 6.4 + 4.6 * Math.sin(clock * .53 + 1); } const k = 1 - Math.exp(-dt * 10), dx = hold.tx - hold.x, dy = hold.ty - hold.y; if (Math.abs(dx) + Math.abs(dy) > .004) { hold.x += dx * k; hold.y += dy * k; drawSpot(); } } else flat.visible = false;
-  lens(dt); if (rest && clock - rest > 1.1) { rest = 0; const d = words.design; if (d.text.trim()) tries.add([d.text.trim().toUpperCase(), d.ink, d.face].join("|")); const n = people.filter((p) => p.map).length || 1, t = tries.size; $("#tally").textContent = t < 2 ? "Ten ideas on six people: 60 try-ons. Here: six." : "You tried " + t + " ideas on " + (n === 1 ? "one person" : n + " people") + ": " + t * n + " try-ons. We used " + n + "."; buildBig(); }
+  lens(dt); if (rest && clock - rest > 1.1) { rest = 0; const d = words.design; if (d.text.trim()) tries.add([d.text.trim().toUpperCase(), d.ink, d.face].join("|")); const n = people.filter((p) => p.map).length || 1, t = tries.size; $("#tally").textContent = t < 2 ? IDEAS : "You tried " + t + " ideas on " + (n === 1 ? "one person" : n + " people") + ": " + t * n + " try-⁠ons. Here it took " + n + "."; buildBig(); }
   stage.render(); return busy;
 }
 const extra = [];
 /** A blank shirt falls on somebody who still wears their own clothes. */
 async function dress(f) { const s = new Figure(empty.print, { landmarks: empty.landmarks }); Object.assign(s, { x: f.x, y: f.y, s: f.s * f.torso / s.torso, rz: f.rz }); Object.assign(s.to, { x: f.x, y: f.y, s: s.s, rz: f.rz }); s.z = f.z + .02; s.still = true; scene.add(s.group); extra.push(s); await s.fall(H / 100 * 1.15); f.inOwn = false; f.thump(0, 2.2); scene.remove(s.group); extra.splice(extra.indexOf(s), 1); }
 
-$("#tally").textContent = "Ten ideas on six people: 60 try-ons. Here: six.";
+$("#tally").textContent = IDEAS;
 async function start() {
   const saharsh = await loadPerson("saharsh"), [photo] = await Promise.all([bitmap("/people/empty.png"), fontsReady]); const shirtOnly = await bitmap("/people/empty-mask.png"); people.push(saharsh); for (const p of await savedPeople()) await (p.map ? adopt(p) : Promise.resolve()).then(() => people.push(p), () => {});
   empty = { landmarks: saharsh.landmarks, print: new PersonPrint(stage.gl, { photo, shirt: shirtOnly, map: saharsh.map, inkTexture: words.texture }) }; prints.set("empty", empty.print);

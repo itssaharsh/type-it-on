@@ -22,7 +22,7 @@ export class Words {
     const have = new Map(this.live.map((l) => [l.link, l])), fresh = laid.letters.filter((l) => !have.has(chain[l.i])).length, gap = Math.min(.045, .8 / Math.max(1, fresh));
     for (const l of laid.letters) { const old = have.get(chain[l.i]); if (old) { old.to = l; continue; }
       const n = { link: chain[l.i], c: l.c, x: l.x, y: l.y, w: l.w, size: l.size, a: 0, pop: 0, face: laid.face, ink: design.ink, to: l, i: l.i }; this.live.push(n);
-      if (this.calm()) n.a = 1; else this.fly(n, come++ * gap, () => { if (n.dead) return this.peel(n, 0); n.a = 1; n.pop = 1; n.popV = 0; this.landed(n); }); }
+      if (this.calm()) n.a = 1; else this.fly(n, come++ * gap, () => { if (n.dead) return this.peel(n, 0); n.a = 1; this.landed(n); }); }
     // A new face or colour goes through the word like a wave.
     this.live.sort((p, q) => p.i - q.i).forEach((l, i) => { if (l.face !== laid.face || l.ink !== design.ink) l.turn = this.calm() ? 0 : .02 + i * .022 + (next.wait ?? 0); });
     delete design.wait; this.design = design; this.dirty = true;

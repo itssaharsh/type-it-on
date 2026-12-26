@@ -12,7 +12,7 @@
 <canvas id="scene" aria-hidden="true"></canvas>
 <a class="skip" href="#order">Skip to names and sizes</a>
 <header>
-  <a class="logo" href="#top">Type It On<i></i></a>
+  <a class="logo" href="#top">Type It On</a>
   <nav aria-label="On this page"><a href="#colour">Colour</a><a href="#once">How it works</a><a href="#check">Check</a><a href="#order">Sizes</a></nav>
 </header>
 <main>
@@ -22,7 +22,7 @@
     <div class="bar">
       <button class="try" type="button">Not with them</button>
       <form class="label" id="words">
-        <input id="text" type="text" maxlength="120" aria-label="The words on your shirts" autocomplete="off" spellcheck="false" enterkeyhint="done">
+        <label><input id="text" type="text" maxlength="120" aria-label="The words on your shirts" placeholder="Your words" autocomplete="off" spellcheck="false" enterkeyhint="done"><i></i></label>
         <button type="button" id="add">Add <span>your </span>people</button>
       </form>
       <button class="try" type="button">Here for the cake</button>
@@ -30,28 +30,28 @@
     <p class="note" id="note"></p>
   </section>
   <section id="colour" aria-labelledby="h-colour">
-    <div class="top"><h2 id="h-colour">Pick a colour. Everything follows.</h2></div>
+    <div class="top"><h2 id="h-colour">Pick the ink. Watch it run.</h2></div>
     <div class="bar"><div class="label" id="look"></div></div>
   </section>
   <section id="once" aria-labelledby="h-once">
     <div class="top"><h2 id="h-once">One try-on each.</h2>
-    <p class="say">Clothsy dresses each of us once, in a shirt full of small marks. We find the marks again, so we know where every inch of cloth went. <span id="tally"></span></p>
+    <p class="say">Clothsy dresses each person once, in a shirt covered in little marks. The marks are our map of the cloth, so after that new words cost nothing. <span id="tally"></span></p>
     <p class="fact" id="marks"></p></div>
     <div class="flat" id="flat" role="img" aria-label="The flat measuring shirt with its marks. The letter you hold over it lies at the same place on the chest."></div>
-    <div class="bar"><p class="label hint">Point at the flat shirt. The chest follows.</p></div>
+    <div class="bar"><p class="label hint">Move the patch. The chest follows.</p></div>
   </section>
   <section id="check" aria-labelledby="h-check">
-    <div class="top"><h2 id="h-check">Then Clothsy checks us.</h2>
-    <p class="say">The words you choose go to Clothsy once more, for its own picture. Same words, two ways.</p>
+    <div class="top"><h2 id="h-check">Then Clothsy draws it.</h2>
+    <p class="say">Once the group agrees, it makes its own picture of the finished shirt. Hold the two side by side before anybody pays for printing.</p>
     <p class="fact" id="gap"></p></div>
-    <p class="under ours">Ours, in your browser</p><p class="under theirs">Clothsy’s own picture</p>
+    <p class="under ours">What you typed</p><p class="under theirs">Clothsy’s own picture</p>
     <div class="bar"><div class="label hint" id="ask"><span role="status"></span><button type="button"></button></div></div>
   </section>
   <section id="order"></section>
 </main>
 <footer>
   <p>Made for HackTheFashion Global'26 with the Clothsy try-on API. Pictures of people in our shirts are AI try-ons of real photos, shown with their consent.</p>
-  <p>Photos you add stay in this browser. Clothsy keeps the copy it gets for 90 days.</p>
+  <p>A photo you add is kept in two places: in this browser until you remove it, and at Clothsy, the try-on service, for 90 days. We keep no copy.</p>
 </footer>
 <noscript><p class="label">Type It On draws the shirts in your browser and needs JavaScript.</p></noscript>
 <script type="module" src="/js/main.js"></script>

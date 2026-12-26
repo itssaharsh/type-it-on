@@ -106,7 +106,7 @@ export function boxes(c, face) {
     return out;
   });
 }
-export const colliders = (R, { c, face, size }) => boxes(c, face).map(([x, y, w, h]) => R.ColliderDesc.cuboid(w * size, h * size, THICK / 2 * size).setTranslation(x * size, y * size, 0).setFriction(.8).setRestitution(.05));
+export const colliders = (R, { c, face, size }, most = 14) => boxes(c, face).slice(0, most).map(([x, y, w, h]) => R.ColliderDesc.cuboid(w * size, h * size, THICK / 2 * size).setTranslation(x * size, y * size, 0).setFriction(.8).setRestitution(.05));
 
 // ---- felt ----
 /** Short fibres, laid roughly one way in patches as on flocked cloth. RGB is the normal, A the height; mipmaps make it quiet from afar. */
@@ -121,6 +121,7 @@ function fibres(n = 512) {
 /** The ink and its waves, shared by all felt. Another material can follow the same wave: add these uniforms and inkGLSL, then call inkAt(world.xy, how many units wide the edge is). */
 export const wave = { inkBase: { value: new THREE.Color("#d3190f") }, waveInk: { value: [0, 1, 2].map(() => new THREE.Color()) }, waveAt: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 0, -1e3)) } };
 export const inkGLSL = "uniform vec3 inkBase; uniform vec3 waveInk[3]; uniform vec3 waveAt[3]; vec3 inkAt(vec2 at, float edge) { vec3 k = inkBase; for (int i = 0; i < 3; i++) k = mix(k, waveInk[i], smoothstep(0., edge, waveAt[i].z - distance(at, waveAt[i].xy))); return k; }\n";
+const PRINTED = "0.73";                                         // how bright print.js shows an ink on the shaded cloth
 const ACROSS = 32, shade = { value: null };                    // letters in one row of the shade texture
 const material = () => keep("felt", () => {
   const felt = new THREE.MeshLambertMaterial({ normalMap: fibres(), normalScale: new THREE.Vector2(.55, .55), alphaToCoverage: true });
@@ -146,6 +147,8 @@ const material = () => keep("felt", () => {
       bool turned = dot(nonPerturbedNormal - dot(nonPerturbedNormal, ahead) * ahead, eye) < 0.;   // the edge that hides its own side: that is the outline, and it is fuzzy
       float lit = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / (dot(diffuseColor.rgb, vec3(1.)) + .01), 0., 1.);
       totalEmissiveRadiance += mix(vInk, vec3(1.), .15) * rim * rim * (1. - .8 * smoothstep(.6, 1., side)) * (.2 + 1.4 * fibre) * (.06 + .5 * lit) * near;
+      float press = clamp(-vLook.w, 0., 1.);               // on its last way to the cloth the felt takes the flat colour of the print, so that the change is not seen
+      reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, vInk * ${PRINTED}, press); reflectedLight.indirectDiffuse *= 1. - press; totalEmissiveRadiance *= 1. - press;
       diffuseColor.a = turned && vLook.z > 0. ? mix(smoothstep(.05, .6, facing + (fibre - .5) * .9), 1., smoothstep(.8, .97, vLook.z)) : 1.;`);
   };
   return felt;
@@ -162,7 +165,7 @@ export const readHeap = (list, first = 1) => list.map(([c, x, y, z, a, b, d, siz
 /** A letter on its way at k from 0 to 1: out of the heap, up in an arc, then pressed on. x, y are its middle; it ends exactly on "to". */
 export function flight(from, to, k) {
   const go = 1 - (1 - min(1, k / .82)) ** 1.6, press = clamp((k - .72) / .28) ** 2, far = hypot(to.x - from.x, to.y - from.y);
-  return { x: mix(from.x, to.x, go), y: mix(from.y, to.y, go) + (.3 + .1 * far) * Math.sin(PI * min(1, k / .82)), z: mix(mix(from.z, to.z + .8, ease(k / .6)), to.z, press), size: mix(mix(from.size, to.size * 1.5, go), to.size, press), thin: 1 - .8 * press, turn: ease(k / .8) };
+  return { x: mix(from.x, to.x, go), y: mix(from.y, to.y, go) + (.3 + .1 * far) * Math.sin(PI * min(1, k / .82)), z: mix(mix(from.z, to.z + .8, ease(k / .6)), to.z, press), size: mix(mix(from.size, to.size * 1.5, go), to.size, press), thin: 1 - .8 * press, press, turn: ease(k / .8) };
 }
 const still = () => ({ x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0 }), tmp = new THREE.Vector3(), centre = (l, out = new THREE.Vector3()) => out.set(0, MID * l.size, 0).applyQuaternion(l.q).add(l.p), place = (l, x, y, z) => l.p.set(0, -MID * l.size, 0).applyQuaternion(l.q).add(tmp.set(x, y, z));
 
@@ -182,7 +185,7 @@ class Crowd {
     for (const m of this.pools.values()) m.count = 0;
     for (const l of letters) {
       const m = this.pool(l); if (!m) continue; const s = l.sway; P.copy(l.p); Q.copy(l.q); if (s) { P.x += s.x; P.y += s.y; Q.premultiply(q2.setFromAxisAngle(Z, s.r)); }
-      m.setMatrixAt(m.count, M.compose(P, Q, S.set(l.size, l.size, l.size * (l.thin ?? 1)))); m.geometry.attributes.look.setXYZ(m.count++, l.tile ?? 0, l.tone ?? 1, (l.tone ?? 0) * 7);
+      m.setMatrixAt(m.count, M.compose(P, Q, S.set(l.size * (l.wide ?? 1), l.size, l.size * (l.thin ?? 1)))); m.geometry.attributes.look.setXYZ(m.count++, l.tile ?? -(l.press ?? 0), l.tone ?? 1, (l.tone ?? 0) * 7);
     }
     for (const m of this.pools.values()) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = m.geometry.attributes.look.needsUpdate = true; }
   }
@@ -212,23 +215,26 @@ export class Letters {
   /** The height of the front heap at x, over its floor. */
   top(x) { let y = .4; for (const l of this.front) if (Math.abs(centre(l, tmp).x - x) < .4 * l.size) y = max(y, tmp.y + .3 * l.size); return y; }
 
-  /** delay in milliseconds. */
+  /** How far under the first floor the floor below this point is: 0 on the living one. */
+  under(y) { return max(...this.floors.filter((f) => f < y), min(...this.floors)) - this.floors[0]; }
+  /** delay in milliseconds. to.wide, if given: how wide the cloth shows a letter against its height there (1 on a flat shirt). */
   fly({ c, face = "iron", to, delay = 0, onLand }) {
-    const at = typeof to === "function" ? to : () => to, t = at(), x = t.x + (random() - .5) * 1.2, size = t.size * 1.5;
-    this.flying.push({ c, face, at, onLand, t: -delay / 1000, size: 0, tone: 1, p: new THREE.Vector3(), q: new THREE.Quaternion(), from: { x, y: this.top(x) - size * .45, z: 1.2, size, q: spin(random() - .5, random() - .5, (random() - .5) * 3) } });
+    const at = typeof to === "function" ? to : () => to, t = at(), x = t.x + (random() - .5) * 1.2, size = t.size * 1.5, low = this.under(t.y);
+    this.flying.push({ c, face, at, onLand, t: -delay / 1000, size: 0, tone: 1, p: new THREE.Vector3(), q: new THREE.Quaternion(), from: { x, y: low + (low ? 1.7 : this.top(x)) - size * .45, z: 1.2, size, q: spin(random() - .5, random() - .5, (random() - .5) * 3) } });
   }
   peel({ c, face = "iron", at }) {
     const y = at.y - this.floors[0];
-    this.loose.push({ c, face, mode: "off", t: 0, at: { ...at, y }, size: at.size, tone: .9 + random() * .2, p: new THREE.Vector3(at.x, y, at.z), q: spin(0, 0, at.rz ?? 0), v: [(random() - .5) * 3, 1.5 + random() * 1.5, .5 + random()], w: [.5 + random() * 2.5, (random() - .5) * 4, (random() - .5) * 8] });
+    this.loose.push({ c, face, low: this.under(at.y), mode: "off", t: 0, off: .12 + random() * .1, at: { ...at, y }, size: at.size, tone: .9 + random() * .2, p: new THREE.Vector3(at.x, y, at.z), q: spin(0, 0, at.rz ?? 0), v: [(random() - .5) * 3, random() * 1.2, .5 + random()], w: [.5 + random() * 2.5, (random() - .5) * 4, (random() - .5) * 8] });
     const up = this.loose.filter((l) => l.mode !== "sink");     // at most CAP lie loose, the oldest sinks away
     for (const l of up.slice(0, max(0, up.length - CAP))) { if (l.body) this.world.removeRigidBody(l.body); Object.assign(l, { body: null, mode: "sink", t: 0, was: l.size }); }
   }
+  /** x, y: the pointer at z = 0; vx, vy: how far it went since the last call, all in units. */
   poke(x, y, vx, vy) {
-    const speed = hypot(vx, vy); if (!speed) return; const k = min(1, 14 / speed), far = this.far();
+    const way = hypot(vx, vy); if (!way) return; const k = 40 * min(1, .3 / way), far = this.far();
     for (const l of [...this.front, ...this.loose]) {
       const see = (far - l.p.z) / far, c = centre(l, tmp), dx = c.x - x * see, dy = c.y + this.floors[0] - ((y - this.cam) * see + this.cam), near = 1 - hypot(dx, dy) / (l.size * .55 + .35); if (near <= 0) continue;
-      if (l.mode === "body") { const m = l.body.mass() * near * k * .22; l.body.applyImpulse({ x: vx * m, y: max(0, vy) * m, z: 0 }, true); l.body.applyTorqueImpulse({ x: 0, y: 0, z: (dx * vy - dy * vx) * m * .1 }, true); }
-      else if (!l.mode || l.mode === "rest") { const s = l.sway ??= still(); s.vx += vx * k * near * .12; s.vy += vy * k * near * .12; s.vr += (dx * vy - dy * vx) * k * near * .06; }
+      if (l.mode === "body") { const m = l.body.mass() * near * k * .25; l.body.applyImpulse({ x: vx * m, y: max(0, vy) * m, z: 0 }, true); l.body.applyTorqueImpulse({ x: 0, y: 0, z: (dx * vy - dy * vx) * m * .1 }, true); }
+      else if (!l.mode || l.mode === "rest") { const s = l.sway ??= still(); s.vx += vx * k * near * .2; s.vy += vy * k * near * .2; s.vr += (dx * vy - dy * vx) * k * near * .1; }
     }
   }
   setInk(hex, from) {
@@ -248,17 +254,18 @@ export class Letters {
   /** The physics engine comes when the page is idle; until then letters fall on a plain arc. */
   async engine() { const R = await import("@dimforge/rapier3d-compat"); await R.init(); this.R = R; if (this.sets && !this.world) this.build(); }
   build() {
-    const R = this.R, w = this.world = new R.World({ x: 0, y: -32, z: 0 }), wall = (y, z, b, c) => w.createCollider(R.ColliderDesc.cuboid(40, b, c).setTranslation(0, y, z).setFriction(.3));
+    const R = this.R, w = this.world = new R.World({ x: 0, y: -32, z: 0 }); w.numSolverIterations = 2; const wall = (y, z, b, c) => w.createCollider(R.ColliderDesc.cuboid(40, b, c).setTranslation(0, y, z).setFriction(.3));
     wall(-.46, 0, .5, 6); wall(5, -.8, 12, 1); wall(5, 3.3, 12, 1);   // the floor, and two panes that keep the heap in front of the people
     for (const l of [...this.sets[0].filter((l) => l.p.z > 0), ...this.loose.filter((l) => l.mode === "rest")]) this.stand(l);
+    w.step();                                                   // the first step sorts the whole heap: now, while the page is idle
   }
   stand(l) { const b = this.world.createRigidBody(this.R.RigidBodyDesc.fixed().setTranslation(l.p.x, l.p.y, l.p.z).setRotation(l.q)); for (const c of colliders(this.R, l)) this.world.createCollider(c, b); if (l.mode) l.body = b; }
   tumble(l) {
     l.t = 0; const [vx, vy, vz] = l.v, [x, y, z] = l.w;
-    if (this.world) {
-      l.mode = "body"; l.age = 0; l.body = this.world.createRigidBody(this.R.RigidBodyDesc.dynamic().setTranslation(l.p.x, l.p.y, l.p.z).setRotation(l.q).setLinvel(vx, vy, vz).setAngvel({ x, y, z }).setLinearDamping(.3).setAngularDamping(1.5).setCcdEnabled(true));
-      for (const c of colliders(this.R, l)) this.world.createCollider(c, l.body);
-    } else { const c = l.c0 = centre(l), land = min(c.y, this.top(c.x) + .1 * l.size); l.mode = "fall"; l.T = (vy + Math.sqrt(vy * vy + 64 * (c.y - land))) / 32; l.end = spin(-.35 + random() * .3, (random() - .5) * .5, z * .2); }
+    if (this.world && !l.low) {
+      l.mode = "body"; l.age = 0; l.body = this.world.createRigidBody(this.R.RigidBodyDesc.dynamic().setTranslation(l.p.x, l.p.y, l.p.z).setRotation(l.q).setLinvel(vx, vy, vz).setAngvel({ x, y, z }).setLinearDamping(.3).setAngularDamping(1.5));
+      for (const c of colliders(this.R, l, 7)) this.world.createCollider(c, l.body);   // the seven largest boxes are enough for a small letter
+    } else { const c = l.c0 = centre(l), land = min(c.y, l.low ? l.low + 1.5 : this.top(c.x) + .1 * l.size); l.mode = "fall"; l.T = (vy + Math.sqrt(vy * vy + 64 * (c.y - land))) / 32; l.end = spin(-.35 + random() * .3, (random() - .5) * .5, z * .2); }
   }
   /** dt in seconds, cameraY to leave out floors that are not in view. True while anything moves. */
   step(dt, cameraY = this.cam) {
@@ -266,10 +273,11 @@ export class Letters {
     if (this.waves.length) this.spread(real);
     for (const [i, c] of [this.crowd, ...this.quiet].entries()) c.group.visible = Math.abs(this.floors[i] + 2.4 - cameraY) < this.h / 2 * 1.15 + 3;
 
+    if (this.flying.length || this.loose.some((l) => l.low)) this.crowd.group.visible = true;
     for (const l of this.flying) {
       l.t += real; move = true; if (l.t < 0) continue;
       const to = l.at(), rz = to.rz ?? 0, up = MID * to.size, a = flight(l.from, { x: to.x - Math.sin(rz) * up, y: to.y - this.floors[0] + Math.cos(rz) * up, z: to.z, size: to.size }, min(1, l.t / FLY));
-      l.size = a.size; l.thin = a.thin; l.q.copy(l.from.q).slerp(q2.setFromAxisAngle(Z, rz), a.turn); place(l, a.x, a.y, a.z);
+      l.size = a.size; l.thin = a.thin; l.press = a.press; l.wide = mix(1, to.wide ?? 1, a.press); l.q.copy(l.from.q).slerp(q2.setFromAxisAngle(Z, rz), a.turn); place(l, a.x, a.y, a.z);
     }
     const landed = this.flying.filter((l) => l.t >= FLY); if (landed.length) this.flying = this.flying.filter((l) => l.t < FLY);
 
@@ -281,9 +289,9 @@ export class Letters {
       if (l.mode === "rest") continue; if (l.mode === "body") { if (!l.body.isSleeping()) { l.p.copy(l.body.translation()); l.q.copy(l.body.rotation()); } continue; }
       move = true; l.t += dt;
       if (l.mode === "off") {                                   // the top edge comes first
-        const k = min(1, l.t / .14), a = l.at, up = MID * a.size, rz = a.rz ?? 0; l.size = a.size * mix(1, GROW, ease(k)); l.thin = .2 + .8 * k; l.q.setFromAxisAngle(Z, rz).multiply(q2.setFromAxisAngle(tmp.set(1, 0, 0), .7 * k * k)); place(l, a.x - Math.sin(rz) * up, a.y + Math.cos(rz) * up + .25 * k, mix(a.z, 1.1, k * k)); if (k === 1) this.tumble(l);
+        const k = min(1, l.t / l.off), a = l.at, up = MID * a.size, rz = a.rz ?? 0; l.size = a.size * mix(1, GROW, ease(k)); l.thin = .2 + .8 * k; l.press = 1 - k; l.wide = mix(a.wide ?? 1, 1, k); l.q.setFromAxisAngle(Z, rz).multiply(q2.setFromAxisAngle(tmp.set(1, 0, 0), .7 * k * k)); place(l, a.x - Math.sin(rz) * up, a.y + Math.cos(rz) * up + .25 * k, mix(a.z, 1.1, k * k)); if (k === 1) this.tumble(l);
       } else if (l.mode === "fall") {
-        const t = min(l.t, l.T), [vx, vy] = l.v; l.q.copy(l.end).multiply(q2.setFromAxisAngle(tmp.set(...l.w).normalize(), 5 * (1 - t / l.T))); place(l, l.c0.x + vx * t * .4, l.c0.y + vy * t - 16 * t * t, l.c0.z); if (t === l.T) { l.mode = "rest"; if (this.world) this.stand(l); }
+        const t = min(l.t, l.T), [vx, vy] = l.v; l.q.copy(l.end).multiply(q2.setFromAxisAngle(tmp.set(...l.w).normalize(), 5 * (1 - t / l.T))); place(l, l.c0.x + vx * t * .4, l.c0.y + vy * t - 16 * t * t, l.c0.z); if (t === l.T) { if (l.low) Object.assign(l, { mode: "sink", t: 0, was: l.size }); else { l.mode = "rest"; if (this.world) this.stand(l); } }   // the copies on the other floors swallow it
       } else { const k = min(1, l.t / .5); l.p.y -= dt * k; l.size = l.was * (1 - k * k); }
     }
     this.loose = this.loose.filter((l) => l.mode !== "sink" || l.t < .5);

@@ -83,8 +83,9 @@ export function orderView(el, { people, design, group = "", onPeople, onGroup, p
   const said = make("p", { className: "ov-hidden", role: "status" });
   const count = make("p", { className: "ov-count", role: "status" });
 
-  const button = (textContent, work, busy) => {
+  const button = (textContent, what, work, busy) => {
     const b = make("button", { type: "button", textContent });
+    b.dataset.what = what;
     b.onclick = async () => {
       if (b.ariaDisabled === "true" || b.ariaBusy === "true") return;
       note.textContent = "";
@@ -104,7 +105,7 @@ export function orderView(el, { people, design, group = "", onPeople, onGroup, p
   const note = make("p", { className: "ov-note", role: "status" });
   const base = () => fileBase(name, look.text);
 
-  const csv = button("Order list", () => {
+  const csv = button("Order list", "Names, sizes and colour, as a table", () => {
     const key = JSON.stringify(look);
     if (measured.key !== key) {
       const c = printCanvas(600);
@@ -112,15 +113,15 @@ export function orderView(el, { people, design, group = "", onPeople, onGroup, p
     }
     save(orderCsv(list, { ...look, widthIn: measured.widthIn }), "text/csv;charset=utf-8", base() + "-order.csv");
   });
-  const print = button("Print file", async () => {
+  const print = button("Print file", "12 × 15 inches, 300 dpi", async () => {
     save(pngWithDpi(await bytesOf(printCanvas(3600), "image/png"), 300), "image/png", base() + "-print-12x15in.png");
   }, "Making the print file");
-  const photo = button("Picture for the group chat", async () => {
+  const photo = button("Picture for the group chat", "Everybody in the shirt", async () => {
     const description = "AI try-on, made with Clothsy from real photos. The shirts say: " + look.text;
     save(withAiLabel(await bytesOf(await picture(), "image/jpeg", 0.92), { description }), "image/jpeg", base() + "-picture.jpg");
   }, "Taking the picture");
   const linkBox = make("input", { type: "text", readOnly: true, hidden: true, ariaLabel: "Link to these shirts", className: "ov-link" });
-  const link = button("Copy the link", async () => {
+  const link = button("Copy the link", "Words, colour and group name, never people", async () => {
     const url = location.origin + location.pathname + shareHash(look, name);
     try {
       await navigator.clipboard.writeText(url);
@@ -143,7 +144,7 @@ export function orderView(el, { people, design, group = "", onPeople, onGroup, p
     make("div", { className: "ov-sum" }, count,
       make("div", { className: "ov-files" }, csv, print, photo, link),
       note, linkBox,
-      make("p", { className: "ov-small", textContent: "The link carries the words, colour and group name. Never people." })),
+      make("p", { className: "ov-small", textContent: "Take the first two to any print shop." })),
     pile);
 
   const change = (next) => {

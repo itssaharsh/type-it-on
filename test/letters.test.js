@@ -14,6 +14,12 @@ test("a letter lands exactly where it should, after 320 ms and its delay", () =>
   const l = make(); let sway = 0, done = 0; l.fly({ c: "A", to: () => ({ ...at, x: 1 + sway++ * .01 }), delay: 100, onLand: () => done++ }); let t = 0; while (!done && t < 2) { l.step(1 / 60); t += 1 / 60; }
   assert.ok(Math.abs(t - .1 - FLY) < 2 / 60, "landed after " + t); assert.equal(l.flying.length, 0); assert.equal(l.step(1 / 60), false);
 });
+test("a poked letter gives way a little and comes back", () => {
+  const l = make(), top = l.front[0].p.clone(); l.poke(top.x, top.y - 4.5 + .3, .2, .07); l.step(1 / 60); const s = l.front[0].sway; assert.ok(s && Math.hypot(s.x, s.y) > 0); let far = 0, n = 0; while (l.step(1 / 60) && n++ < 300) far = Math.max(far, Math.hypot(s.x, s.y)); assert.ok(n < 300 && far < .25); assert.ok(l.front[0].p.equals(top));
+});
+test("a letter thrown off at another stop is gone soon and nothing keeps moving", () => {
+  const l = make(); l.view({ w: 14.4, h: 9, floors: [-4.5, -13.5, -22.5] }); l.peel({ c: "A", at: { ...at, y: -9 } }); assert.ok(Math.abs(l.loose[0].low + 9) < 1e-9); let n = 0; while (l.step(1 / 60) && n < 300) n++; assert.ok(n < 300); assert.equal(l.loose.length, 0);
+});
 test("at most 70 letters lie loose, and then the page may rest", () => {
   const l = make(); for (let i = 0; i < 90; i++) { l.peel({ c: "A", at }); l.step(1 / 60); } assert.ok(l.loose.filter((x) => x.mode !== "sink").length <= CAP);
   let n = 0; while (l.step(1 / 60) && n < 600) n++; assert.ok(n < 600); assert.equal(l.loose.length, CAP); assert.ok(l.loose.every((x) => x.p.y > 0 && x.p.z > .1));
