@@ -5,21 +5,21 @@ export const PIECES = { tshirt: "T-shirt", oversized: "Big T-shirt", polo: "Polo
 export const CLOTHS = { white: "#fbf7ef", sand: "#ecdcb8", night: "#1d1c20" };
 export const PLACES = { all: "All over", chest: "Chest", back: "Back", sleeve: "Sleeve", hem: "Edge" };
 /** Designs without a repeat are one big thing: they start on the chest, a number on the back. */
-export const homeOf = (id, repeats) => (repeats ? "all" : id === "number" ? "back" : "chest");
+export const homeOf = (id, repeats) => (id === "own" ? "chest" : repeats ? "all" : id === "number" ? "back" : "chest");
 
 // On black cloth the same ink is printed lighter, or nobody would see it.
 const NIGHT = { [INKS.tomato]: "#ff5a41", [INKS.blue]: "#8aa2ff", [INKS.green]: "#53c892", [INKS.plum]: "#ea74b8", [INKS.black]: "#fff3dc" };
 export const inkOn = (cloth, ink) => (cloth === "night" ? NIGHT[ink] ?? "#fff3dc" : ink);
 
-/** What goes where: "words", "spot" (the design as one big thing) or nothing; bare: the words take the cloth design away around them. */
+/** What goes where: "words", "spot" (the design as one big thing) or nothing; only: the whole cloth, but just on the "sleeves"; bare: the words take the cloth design away around them. */
 export function plan({ text, pattern, place }, { repeats = true } = {}) {
-  const words = text.trim() ? "words" : null, p = { repeat: false, border: false, chest: words, back: null, sleeve: null, bare: false };
+  const words = text.trim() ? "words" : null, p = { repeat: false, only: null, border: false, chest: words, back: null, sleeve: null, bare: false };
   if (!pattern) return p;
   if (place === "all" && repeats) return { ...p, repeat: true, border: true, bare: Boolean(words) };
   if (place === "all") return { ...p, chest: "spot", back: "spot" };
   if (place === "chest") return { ...p, chest: "spot", back: words };
   if (place === "back") return { ...p, back: "spot" };
-  if (place === "sleeve") return { ...p, sleeve: "spot" };
+  if (place === "sleeve") return repeats ? { ...p, repeat: true, only: "sleeves" } : { ...p, sleeve: "spot" };
   return { ...p, border: true };
 }
 

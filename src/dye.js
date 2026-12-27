@@ -9,7 +9,9 @@ export function setOwn(design) { byId.set("own", { ...design, id: "own" }); for 
 
 const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.round(w), height: Math.round(h) });
 const texture = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; };
-const paint = (w, h, k, draw) => { const c = canvas(w * k, h * k); draw(c.getContext("2d"), c.width, c.height); return texture(c); };
+const paint = (w, h, k, draw) => { const c = canvas(w * k, h * k), t = texture(c); (t.userData.again = () => { draw(c.getContext("2d"), c.width, c.height); t.needsUpdate = true; })(); return t; };
+/** A drawing goes on: the same textures, painted again. */
+export function redrawOwn() { for (const [k, d] of kept) if (k.startsWith("own ")) d.map.userData.again(); }
 
 /** The whole cloth. A design that is one big thing repeats as such. */
 export const clothOf = (id) => once(id + " cloth", () => { const d = byId.get(id), size = d.repeat ?? [12, 12]; return { size, map: paint(...size, Math.min(200, 1024 / Math.max(...size)), (g, w, h) => d.cloth(g, w, h)) }; });

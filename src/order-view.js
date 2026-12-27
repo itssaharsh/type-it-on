@@ -227,6 +227,6 @@ export function orderView(el, { people, look, group = "", onPeople, onWear, onGr
     },
     /** The top middle of every card that has a piece hanging above it, in px of the section. */
     spots: () => people.map((p) => ({ id: p.id, ...rows.get(p.id) })).filter((r) => getComputedStyle(r.li).getPropertyValue("--hung") === "1")
-      .map(({ id, card }) => ({ id, x: card.offsetLeft + card.offsetWidth / 2, y: card.offsetTop })),
+      .map(({ id, card }) => { let x = card.offsetWidth / 2, y = 0; for (let e = card; e && e !== el; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { id, x, y }; }), // a card that is just popping up is measured from its own li
   };
 }

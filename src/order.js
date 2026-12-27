@@ -15,11 +15,11 @@ export function piles(people, wear) {
   }).filter((p) => p.people.length).sort((a, b) => b.people.length - a.people.length);
 }
 
-export const designName = (id) => (id === "own" ? "Own picture" : DESIGNS.find((d) => d.id === id)?.name);
+export const designName = (id) => (id === "own" ? "Own design" : DESIGNS.find((d) => d.id === id)?.name);
 /** What a design with words in it says: a number carries the person, the others what was typed. */
 export const saysOn = (look, person) => (look.pattern === "number" ? [person?.name, person?.number].filter(Boolean).join(" ") : "") || look.text;
 
-/** In plain words what is printed where on one person. repeats: false for a design that is one big thing. */
+/** In plain words what is printed where on one person, left and right as they wear it. repeats: false for a design that is one big thing. */
 export function whereOn(look, piece, person, repeats = Boolean(DESIGNS.find((d) => d.id === look.pattern)?.repeat)) {
   const p = plan(look, { repeats }), [below, top] = isOver(piece) ? [" of the T-shirt", " of the jacket"] : ["", ""];
   const what = { spot: designName(look.pattern) + (look.pattern === "number" ? " (" + saysOn(look, person) + ")" : ""), words: "words" };
@@ -28,7 +28,7 @@ export function whereOn(look, piece, person, repeats = Boolean(DESIGNS.find((d) 
     p.border && !p.repeat && what.spot + " along the edge" + below,
     p.chest && what[p.chest] + " on the chest" + below,
     p.back && what[p.back] + " on the back" + top,
-    p.sleeve && what[p.sleeve] + " on the left sleeve" + top,
+    p.sleeve && what[p.sleeve] + " on the right sleeve" + top,
   ].filter(Boolean).join(", ");
 }
 

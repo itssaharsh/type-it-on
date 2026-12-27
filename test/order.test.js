@@ -1,40 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SIZES, tally, orderCsv, shareHash, readHash } from "../src/order.js";
+import { SIZES, piles, pieceOf, whereOn, orderCsv } from "../src/order.js";
 
-const design = { text: "MEET ME, \"WHERE\"\nनमस्ते", ink: "#c0392b", face: "archivo", scale: 1.2, dx: -0.5, dy: 2, widthIn: 9.25 };
+const look = { text: "MEET ME, \"WHERE\"\nनमस्ते", ink: "#d3190f", face: "iron", cloth: "white", pattern: "booti", place: "all", wear: { a: "kurta", d: "kurta", e: "denim" } };
 
-test("tally: sizes in order, people without a size apart", () => {
-  const t = tally([{ name: "a", size: "XL" }, { name: "b" }, { name: "c", size: "S" }, { name: "d", size: "XL" }]);
-  assert.deepEqual(Object.entries(t.counts), [["S", 1], ["XL", 2]]);
-  assert.deepEqual(t.missing.map((p) => p.name), ["b"]);
+test("piles: one for each piece, the biggest first, sizes in order", () => {
+  const people = [{ id: "a", size: "XL" }, { id: "b" }, { id: "c", size: "S" }, { id: "d", size: "XL" }, { id: "f", size: "XS" }];
+  assert.deepEqual(piles(people, look.wear).map((p) => [p.piece, p.people.length, p.sizes]), [["tshirt", 3, [["XS", 1], ["S", 1]]], ["kurta", 2, [["XL", 2]]]]);
+  assert.equal(pieceOf({ a: "toString" }, "a"), "tshirt");
   assert.equal(SIZES.length, 6);
 });
 
+test("where the design goes, in plain words", () => {
+  const raj = { name: "Raj", number: 7 };
+  assert.equal(whereOn(look, "tshirt", raj), "Block print all over, words on the chest");
+  assert.equal(whereOn(look, "denim", raj), "Block print all over the T-shirt, words on the chest of the T-shirt");
+  assert.equal(whereOn({ ...look, place: "chest" }, "denim", raj), "Block print on the chest of the T-shirt, words on the back of the jacket");
+  assert.equal(whereOn({ ...look, place: "hem", text: "" }, "kurta", raj), "Block print along the edge");
+  assert.equal(whereOn({ ...look, place: "sleeve", text: " " }, "hoodie", raj), "Block print on the right sleeve");
+  assert.equal(whereOn({ ...look, pattern: "number", place: "back" }, "tshirt", raj), "words on the chest, Jersey number (Raj 7) on the back");
+  assert.equal(whereOn({ ...look, pattern: "own", place: "all" }, "tshirt", raj, true), "Own design all over, words on the chest");
+  assert.equal(whereOn({ ...look, pattern: null, text: "" }, "tshirt", raj), "");
+});
+
 test("CSV: BOM, quoting, line breaks, Hindi, formulas", () => {
-  const people = [{ name: "=HYPERLINK(\"x\")", size: "L", agreed: { at: "2026-12-24" } }, { name: "Asha, R\nK" }, { name: "@a" }];
-  const csv = orderCsv(people, design);
-  assert.ok(csv.startsWith("\u{FEFF}Name,Size,Words on the shirt,Ink colour,Print width (in),Agreed on\r\n"));
-  const shirt = '"MEET ME, ""WHERE"" / नमस्ते",#c0392b,9.3';
-  assert.ok(csv.includes(`"'=HYPERLINK(""x"")",L,${shirt},2026-12-24\r\n`));
-  assert.ok(csv.includes(`"Asha, R\nK",,${shirt},\r\n`));
-  assert.ok(csv.includes("\r\n'@a,,"));
-});
-
-test("hash: round trip without any person", () => {
-  const hash = shareHash({ ...design, people: [{ name: "Raj" }] }, "Trek club & co");
-  assert.ok(hash.startsWith("#") && !hash.includes("Raj"));
-  const { widthIn, ...sent } = design;
-  assert.deepEqual(readHash(hash), { design: sent, group: "Trek club & co" });
-});
-
-test("hash: anything broken is null", () => {
-  const good = shareHash(design, "g").slice(1);
-  const broken = [["t", "x".repeat(121)], ["t", "1\n2\n3\n4\n5\n6\n7"], ["i", "red"], ["f", "<b>"], ["s", "0.4"], ["s", "1.7"], ["s", ""], ["x", "4.1"], ["y", "-5"], ["y", "NaN"], ["g", "g".repeat(61)]];
-  for (const [k, v] of broken) {
-    const q = new URLSearchParams(good);
-    q.set(k, v);
-    assert.equal(readHash("#" + q), null, k + "=" + v);
-  }
-  for (const h of ["", "#", "#%%%", "#t=hi", null]) assert.equal(readHash(h), null);
+  const people = [{ id: "a", name: "=HYPERLINK(\"x\")", size: "L", agreed: { at: "2026-12-24" } }, { id: "e", name: "Asha, R\nK" }, { id: "z", name: "@a" }];
+  const csv = orderCsv(people, look);
+  assert.ok(csv.startsWith("\u{FEFF}Name,Size,Piece,Where the design goes,Words,Ink colour,Cloth colour,Agreed on\r\n"));
+  const words = '"MEET ME, ""WHERE"" / नमस्ते",#d3190f,#fbf7ef';
+  assert.ok(csv.includes(`"'=HYPERLINK(""x"")",L,Kurta,"Block print all over, words on the chest",${words},2026-12-24\r\n`));
+  assert.ok(csv.includes(`"Asha, R\nK",,Denim jacket and T-shirt,"Block print all over the T-shirt, words on the chest of the T-shirt",${words},\r\n`));
+  assert.ok(csv.includes("\r\n'@a,,T-shirt,"));
+  assert.ok(orderCsv(people, { ...look, cloth: "night" }).includes("#ff5a41,#1d1c20"));   // the ink that is printed, not the one that was picked
 });

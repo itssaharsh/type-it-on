@@ -1,36 +1,37 @@
 // Print resolution and the AI label inside JPEG and PNG files. No dependencies: browser and node.
 const SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia";
-const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
+export const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
 const XMP_KEY = "XML:com.adobe.xmp\0";
 const XMP_NS = "http://ns.adobe.com/xap/1.0/\0";
 const XMP_EXT = "http://ns.adobe.com/xmp/extension/\0";
 
-const utf8 = (s) => new TextEncoder().encode(s);
+export const utf8 = (s) => new TextEncoder().encode(s);
 const text = (b) => new TextDecoder().decode(b);
 const startsWith = (b, s) => utf8(s).every((c, i) => b[i] === c);
 const isPng = (b) => PNG_SIG.every((c, i) => b[i] === c);
 const isJpeg = (b) => b[0] === 0xff && b[1] === 0xd8;
 
-function concat(parts) {
+export function concat(parts) {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 }
 
-const be32 = (n) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+export const be32 = (n) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const read32 = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
 
-function crc32(b) {
+const CRC = Int32Array.from({ length: 256 }, (_, c) => {
+  for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  return c;
+});
+export function crc32(b) {
   let c = ~0;
-  for (const x of b) {
-    c ^= x;
-    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
-  }
+  for (let i = 0; i < b.length; i++) c = (c >>> 8) ^ CRC[(c ^ b[i]) & 255];
   return ~c >>> 0;
 }
 
-function pngChunk(type, data) {
+export function pngChunk(type, data) {
   const body = concat([utf8(type), data]);
   return concat([Uint8Array.from(be32(data.length)), body, Uint8Array.from(be32(crc32(body)))]);
 }
