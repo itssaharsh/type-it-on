@@ -1,5 +1,5 @@
 /* The last stop. The rope and the pieces are drawn behind it; a woven label lies under each. Colours and .label come from style.css. */
-.order { --gap: 14px; --room: max(290px, 100svh - 474px); display: flex; flex-direction: column; justify-content: space-between; gap: 26px; padding: clamp(28px, 4vh, 48px) var(--side) 44px; isolation: isolate; }
+.order { scroll-margin-top: -24px; --gap: 14px; --room: max(290px, 100svh - 474px); display: flex; flex-direction: column; justify-content: space-between; gap: 26px; padding: clamp(28px, 4vh, 48px) var(--side) 44px; isolation: isolate; }
 .order header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 6px 40px; }
 .order input[type="text"] { border: 0; border-radius: 3px; background: none; min-width: 0; text-overflow: ellipsis; }
 .ov-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -33,7 +33,7 @@
 @container (min-width: 600px) { .ov-card { grid-template: "name piece sizes out" 46px / minmax(0, 1fr) 150px auto 44px; gap: 14px; padding-block: 5px; max-width: none; } .ov-sizes { grid-template-columns: repeat(6, 42px); } }
 
 .ov-foot { display: grid; grid-template: "count count" auto "undo undo" auto "add files" auto "note note" auto "link link" auto / minmax(250px, 330px) minmax(0, 1fr); gap: 16px 28px; align-items: center; }
-.ov-count { grid-area: count; font: 400 clamp(22px, 2vw, 30px)/1.15 Caprasimo, serif; text-align: center; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 .07em 0 var(--dark); }
+.ov-count { grid-area: count; justify-self: center; padding: 9px 24px 11px; border-radius: 3px; background: var(--ink); font: 400 clamp(22px, 2vw, 30px)/1.15 Caprasimo, serif; text-align: center; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 .07em 0 var(--dark); }
 .ov-add { grid-area: add; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 8px 0 26px; scroll-margin: 90px; }
 .order .ov-add input { flex: 1; min-height: 44px; font: 400 22px/1.2 Caprasimo, serif; caret-color: var(--ink); padding: 0; } .ov-add input::placeholder { color: #2a0b08b0; }
 .ov-add button { min-height: 40px; padding: 0 16px; background: var(--dark); color: #fff; }

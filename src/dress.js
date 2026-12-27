@@ -38,8 +38,10 @@ export class Garment {
     const on = (what, place, rect) => (what === "words" ? { map: words.texture, rect } : what === "spot" ? { map: spotOf(id, own(place)), rect } : null), square = (a) => a && fit(a, 1), tall = (a) => a && fit(a, 1.25), back = p.back && (p.back === "spot" ? square : tall)(area.back);
     // Sleeves belong to the piece that has them: a jacket's own, or the kurta's under a waistcoat.
     const arms = jacket && area.sleeve ? jacket : main, cloth = (piece) => ({ repeat: p.repeat && (p.only ? piece === arms : piece === main) ? clothOf(id) : null, only: p.only, sleeve: piece === arms ? on(p.sleeve, "sleeve", square(piece.head.area.sleeve)) : null });
-    main.print({ ...cloth(main), border: p.border ? borderOf(id, main.head.area.border?.hem ?? 3) : null, chest: on(p.chest, "chest", p.chest === "spot" ? this.square : this.words.slice(1)), back: jacket ? null : on(p.back, "back", back) });
-    jacket?.print({ ...cloth(jacket), back: on(p.back, "back", back) });
+    // What was there before and stays does not soak in again.
+    const wet = Object.fromEntries(["repeat", "border", "chest", "back", "sleeve"].map((k) => [k, !this.shown || this.id !== id || this.shown[k] !== p[k] || k === "repeat" && this.shown.only !== p.only])); if (!this.shown || this.shown.chest === "words" && p.chest === "words") wet.chest = !this.shown; if (this.shown?.back === "words" && p.back === "words") wet.back = false; this.id = id;
+    main.print({ wet, ...cloth(main), border: p.border ? borderOf(id, main.head.area.border?.hem ?? 3) : null, chest: on(p.chest, "chest", p.chest === "spot" ? this.square : this.words.slice(1)), back: jacket ? null : on(p.back, "back", back) });
+    jacket?.print({ wet, ...cloth(jacket), back: on(p.back, "back", back) });
     this.shown = p; if (!dry) { this.drying = 0; this.soak.value = 0; }
   }
   /** A point of the words (inches of their 12 x 15) in the world, like Figure.where. */
@@ -75,12 +77,27 @@ export class Pegged extends Garment {
     if (this.landing) { for (const k of ["x", "y", "z"]) turnTo(go, k, 0, dt, 105, 17); turnTo(go, "s", 1, dt, 105, 17); this.aV = (this.aV ?? 0) - go.xV / this.inch * dt * .5; busy = true; if (Math.hypot(go.x, go.y) < this.inch * .4 && Math.hypot(go.xV, go.yV) < this.inch * 6) { this.landing = false; Object.assign(go, { x: 0, y: 0, z: 0, s: 1, xV: 0, yV: 0, zV: 0, sV: 0 }); f.thump(0, 1.5); } this.pose(); }
     return super.step(dt, t, -(f.rzV ?? 0) * 7 - (f.xV ?? 0) * .4) || busy;
   }
+  /** Where its two pegs are in the world when it hangs still. */
+  ends() { const { home, inch } = this, g = this.figure.group; g.updateWorldMatrix(true, false); return [0, 1].map((i) => { const [x, y, z] = this.head.pegs[i]; return g.localToWorld(new THREE.Vector3(home.x + x * inch, home.y + (y + .1) * inch, home.z + (z + .75) * inch * .72)); }).sort((a, b) => a.x - b.x); }
   /** The pegs let go and it falls into the heap. Call fall(dt) until it says false. */
   release(scene) { scene.attach(this.group); for (const p of this.pegs) p.visible = false; this.vy = 1.2; this.vx = (this.phase % 2 - .5) * 1.4; }
   fall(dt, floor) { this.vy -= 34 * dt; this.group.position.y += this.vy * dt; this.group.position.x += this.vx * dt; this.group.rotation.z -= this.vx * dt * .9; super.step(dt, 0, this.vx * 4); return this.group.position.y > floor; }
 }
 
 const ropeMap = () => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"); x.fillStyle = "#e9dcc0"; x.fillRect(0, 0, 32, 32); x.strokeStyle = "#a08a62"; x.lineWidth = 5; for (const o of [-32, 0, 32]) { x.beginPath(); x.moveTo(o, 32); x.lineTo(o + 32, 0); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+/** The line everybody stands behind: from peg to peg, slack in between. Behind a garment it is not drawn: nothing runs over a neck. */
+export class Line {
+  constructor(scene) { this.group = new THREE.Group(); scene.add(this.group); this.spans = []; }
+  /** ends: [[from, to], ...] in the world, r its thickness. */
+  step(ends, r, t) {
+    const N = 22, M = 7; while (this.spans.length > ends.length) { const m = this.spans.pop(); m.geometry.dispose(); m.material.dispose(); m.removeFromParent(); }
+    ends.forEach(([a, b], k) => {
+      let m = this.spans[k]; if (!m) { const g = new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(), new THREE.Vector3(1, 0, 0)), N, .01, M); m = this.spans[k] = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: (this.map ??= ropeMap()).clone(), roughness: .9 })); m.castShadow = true; m.frustumCulled = false; this.group.add(m); }
+      const { position: P, normal: turned } = m.geometry.attributes, long = Math.hypot(b.x - a.x, b.y - a.y), sag = Math.min(.34, long * .1) * (1 + .06 * Math.sin(t * 1.3 + k * 1.9)), blow = Math.sin(t * .9 + k * 2.3) * .05; m.material.map.repeat.set(Math.max(1, Math.round(long / (r * 6))), 2);
+      for (let i = 0, n = 0; i <= N; i++) { const u = i / N, q = 4 * u * (1 - u), x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u - sag * q, z = a.z + (b.z - a.z) * u + blow * q; for (let j = 0; j <= M; j++, n++) { const w = j / M * 2 * Math.PI; P.setXYZ(n, x, y + Math.cos(w) * r, z - Math.sin(w) * r); turned.setXYZ(n, 0, Math.cos(w), -Math.sin(w)); } } P.needsUpdate = turned.needsUpdate = true;
+    });
+  }
+}
 /** A rope across the window with garments on it. */
 export class Rope {
   constructor(scene) { this.group = new THREE.Group(); scene.add(this.group); this.items = []; this.in = 0; this.to = 0; this.group.visible = false; }

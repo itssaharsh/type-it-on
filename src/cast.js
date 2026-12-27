@@ -7,6 +7,8 @@ export function lineUp(people, most = 7) {
 export function stands(n, W, top, foot) {
   const phone = W < 760, tall = Math.max(120, foot - top);
   if (phone && n > 4) { const behind = Math.ceil(n / 2), t = Math.min(W / behind / 1.12, tall / 3.5); return Array.from({ length: n }, (_, i) => { const b = i < behind, k = b ? i : i - behind, of = b ? behind : n - behind; return { x: W * (k + .5) / of, y: top + t * (b ? .86 : 2.02), torso: t, back: b ? .7 : 0 }; }); }
+  // Four on a phone stand like in a group picture: every other one half a step behind and higher, so that all can be larger.
+  if (phone && n === 4) { const t = Math.min(W * .245 / .92, tall / 2.85), low = Math.max(top + t * 1.4, foot - t * 2.62 + t * .3); return Array.from({ length: n }, (_, i) => ({ x: W / 2 + (i - 1.5) * W * .235, y: low - (i % 2 ? 0 : t * .5), torso: t, back: i % 2 ? 0 : .5 })); }
   const gap = Math.min(W * (phone ? .98 : .925) / n, tall * .78); let t = Math.min(gap / (phone ? 1.09 : 1.56), tall / 2.36), spare = Math.max(0, tall - t * 2.36);
   if (!phone && spare > t) { t = Math.min(gap / 1.22, tall / 3.4); spare = tall - t * 2.36; }   // a tall window: closer together, so larger
   // Shoes stand in the heap, however much room there is above.

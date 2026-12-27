@@ -61,14 +61,14 @@ export class Cloth {
       for (let i = 0; i < nx; i++) link(p, w, i, nx + i, dy, 1); for (let a = nx * 3, end = (n - nx) * 3; a < end; a += 3) taut(p, a, a + nx * 3, dy * dy);
       for (let i = 0; i + 1 < nx; i++) link(p, w, i, i + 1, dx, 1); for (let j = 1; j < ny; j++) if (round % 2) for (let a = (j * nx + nx - 2) * 3, end = j * nx * 3; a >= end; a -= 3) taut(p, a, a + 3, dx * dx); else for (let a = j * nx * 3, end = a + (nx - 1) * 3; a < end; a += 3) taut(p, a, a + 3, dx * dx);
     }
-    // What is still more than 2 % too long gives way: a thread from its upper end down, a row to both sides, from the left and from the right; the top edge, which the pegs hold, more often.
+    // What is still more than 2 % too long gives way: a thread from its upper end down, a row to both sides, from the left and from the right; the top edge, which the pegs hold, more often. Three times, as each undoes a little of the other.
     const tall = (1.02 * dy) ** 2, long = (1.02 * dx) ** 2;
     for (let again = 0; again < 3; again++) {
-    for (let a = 0, end = (n - nx) * 3; a < end; a += 3) { const b = a + nx * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = x * x + y * y + z * z; if (d > tall) { const f = sqrt(tall / d); p[b] = p[a] + x * f; p[b + 1] = p[a + 1] + y * f; p[b + 2] = p[a + 2] + z * f; } }
-    for (let j = 0; j < ny; j++) for (let pass = j ? 2 : 4; pass--;) for (let i = 1, to = pass & 1 ? 3 : -3, a = (j * nx + (to > 0 ? 0 : nx - 1)) * 3; i < nx; i++, a += to) {
-      const b = a + to, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = x * x + y * y + z * z; if (d <= long) continue;
-      const wa = w[a / 3], wb = w[b / 3]; if (!(wa + wb)) continue; const f = (1 - sqrt(long / d)) / (wa + wb), fa = f * wa, fb = f * wb; p[a] += x * fa; p[a + 1] += y * fa; p[a + 2] += z * fa; p[b] -= x * fb; p[b + 1] -= y * fb; p[b + 2] -= z * fb;
-    }
+      for (let a = 0, end = (n - nx) * 3; a < end; a += 3) { const b = a + nx * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = x * x + y * y + z * z; if (d > tall) { const f = sqrt(tall / d); p[b] = p[a] + x * f; p[b + 1] = p[a + 1] + y * f; p[b + 2] = p[a + 2] + z * f; } }
+      for (let j = 0; j < ny; j++) for (let pass = j ? 2 : 4; pass--;) for (let i = 1, to = pass & 1 ? 3 : -3, a = (j * nx + (to > 0 ? 0 : nx - 1)) * 3; i < nx; i++, a += to) {
+        const b = a + to, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = x * x + y * y + z * z; if (d <= long) continue;
+        const wa = w[a / 3], wb = w[b / 3]; if (!(wa + wb)) continue; const f = (1 - sqrt(long / d)) / (wa + wb), fa = f * wa, fb = f * wb; p[a] += x * fa; p[a + 1] += y * fa; p[a + 2] += z * fa; p[b] -= x * fb; p[b + 1] -= y * fb; p[b + 2] -= z * fb;
+      }
     }
     // Air holds the cloth back where it moves broadside on, towards us or away, and hardly at all along itself: it falls fast and does not flap.
     let fast = 0; const kz = exp(-AIR * h), kt = 1 - DRAG * h, blows = this.wind;
@@ -186,7 +186,7 @@ export class Curtain {
   kick(x, vy, vz, wide) { const { xs, rvy, rvz, N } = this; for (let i = 1; i < N; i++) { const k = exp(-(((xs[i] - x) / wide) ** 2)); rvy[i] += vy * k; rvz[i] += vz * k; } }
   /** A bulge from behind at window x: an elbow high up or a knee low down, unless "high" says where between rope (0) and foot (1). */
   poke(x, force = 1, high, run = 0) {
-    if (this.state !== "there") return; const { rnd, size, cloth, top, foot } = this, X = (x - this.stage.W / 2) / 100 * this.k; high ??= rnd() < .6 ? .2 + rnd() * .25 : .6 + rnd() * .2;
+    if (this.state !== "there" || this.cloth.pokes.length > 3) return; const { rnd, size, cloth, top, foot } = this, X = (x - this.stage.W / 2) / 100 * this.k; high ??= rnd() < .6 ? .2 + rnd() * .25 : .6 + rnd() * .2;
     // Wider than a fold and deeper, or it reads as one more fold.
     cloth.pokes.push({ x: X, y: top - (top - foot) * high, r: size * (.55 + rnd() * .2), deep: .3 + size * .55 * force, age: 0, life: run ? 1.1 : .42 + rnd() * .3, h: 0, vx: run || (rnd() - .5) * size * .8, vy: (rnd() - .3) * size * (run ? .2 : .8) }); cloth.still = 0; this.say("rustle", X, force);
   }

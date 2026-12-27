@@ -13,6 +13,7 @@
 <a class="skip" href="#order">Skip to names and sizes</a>
 <header>
   <a class="logo" href="#top">Type It On</a>
+  <p id="about">Your words on everybody’s clothes</p>
   <p id="credit">Sample pictures made with AI</p>
   <nav aria-label="On this page"><button type="button" id="add">Add yourself</button><a href="#order">Names and sizes</a></nav>
 </header>
@@ -31,11 +32,12 @@
         <button type="button" id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button type="button" id="turn" aria-pressed="false" aria-label="Turn round">Turn<span>&nbsp;round</span></button>
       </div>
+      <div id="dressing"><button type="button" id="same" aria-pressed="false">Same for everybody</button><button type="button" id="done">Done</button></div>
     </div>
     <div id="who"></div>
     <div id="shelf" role="group" aria-label="Designs"></div>
     <div id="where" role="group" aria-label="Where the design goes" hidden></div>
-    <div id="closet" role="group" aria-labelledby="h-closet" hidden><p id="h-closet"></p><button type="button" id="same" aria-pressed="false">Same for everybody</button><button type="button" id="done">Done</button><div id="pieces"></div></div>
+    <div id="closet" role="group" hidden><div id="pieces"></div></div>
     <p id="said" class="skip" role="status"></p>
   </section>
   <section id="order"></section>
