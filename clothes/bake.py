@@ -52,8 +52,8 @@ def kurta(m):
 def hoodie(m):
     # The pocket: its slanted edges stand off a little.
     m.patch([(-4.2, 15.9), (4.2, 15.9), (6.7, 20.6), (6.7, 24.1), (-6.7, 24.1), (-6.7, 20.6)], 'F', lambda q: .1 + .12 * np.exp(-np.abs(np.abs(q[:, 0]) - 4.2 - (q[:, 1] - 15.9) * .53) / .8) * (q[:, 1] < 21), h=.5, stitch=('twin', .22))
-    for s, y in ((1, 12.2), (-1, 11.4)):
-        m.cord([(s * .75, 3.9), (s * 1.15, 5.2), (s * 1.3, 8), (s * 1.2, y)], 'F')
+    for s, y in ((1, 6.3), (-1, 5.9)):                         # short, so that they hang above the words
+        m.cord([(s * .75, 3.9), (s * 1.05, 4.7), (s * 1.12, 5.4), (s * 1.1, y)], 'F')
         m.button((s * .75, 3.95), 'F', .17, 'metal', .05)
     ids = np.r_[m.g['edge']['HR.face'][::-1], m.g['edge']['HL.face'][1:]]
     rim = [(-.36, .02), (-.3, .09), (-.08, .16), (.1, .12), (.16, .02), (.1, -.08), (-.08, -.12), (-.3, -.06)]
@@ -159,23 +159,23 @@ NECK = {f'{p}.neck{k}': .93 for p in 'FB' for k in 'RL'} | {f'F{k}.neck': .95 fo
 # bend: how stiff; look: which cloth the page draws; area: places for a print, x, y, width, height in inches of that part ("under": what an open jacket shows of the T-shirt).
 PIECES = {
     'tshirt': dict(trim=tshirt, bend=.015, look='jersey', arms=76, stitch=[('hem cuff', 'twin', .8)],
-                   area={'chest': ['front', -6, 5.6, 12, 15], 'back': ['back', -6, 4.6, 12, 15], 'sleeve': ['left', -2, 3.6, 4, 4]}),
+                   area={'chest': ['front', -5.1, 5.2, 10.2, 12.75], 'back': ['back', -5.3, 4.6, 10.4, 13.0], 'sleeve': ['left', -2, 3.6, 4, 4]}),
     'kurta': dict(trim=kurta, bend=.03, look='weave', stitch=[('hem cuff slitR slitL', 'one', .7)],
-                  area={'chest': ['front', -5.5, 15.9, 11, 10], 'back': ['back', -6, 5, 12, 14], 'sleeve': ['left', -2, 7, 4, 5], 'border': {'hem': 4.5, 'cuff': 2.6}}),
+                  area={'chest': ['front', -5.1, 5.1, 10.2, 12.75], 'back': ['back', -5.6, 4.8, 11.6, 14.5], 'sleeve': ['left', -2, 7, 4, 5], 'border': {'hem': 4.5, 'cuff': 2.6}}),
     'hoodie': dict(trim=hoodie, bend=.05, stiff={'HR': 8, 'HL': 8, 'HR.face': 12, 'HL.face': 12}, pegs=.7, look='fleece', stitch=[('face', 'one', .95), ('hem', 'twin', .15)],
-                   area={'chest': ['front', -5.5, 5.4, 11, 9.8], 'back': ['back', -6, 9.6, 12, 12], 'sleeve': ['left', -2, 8, 4, 6]}),
+                   area={'chest': ['front', -4.2, 7.3, 8.2, 10.25], 'back': ['back', -5.7, 8.4, 11.4, 14.25], 'sleeve': ['left', -2, 8, 4, 6]}),
     'denim': dict(trim=denim, bend=.12, stiff={'FR.edge': 5, 'FL.edge': 5, 'FR.hem': 4, 'FL.hem': 4, 'B.hem': 4}, look='denim', over='tshirt', open=.5, stitch=[('hem', 'twin', 1.6), ('hem edge cuff', 'one', .12), ('cuff', 'twin', 1.9), ('edge', 'twin', 1.25)],
-                  area={'under': ['front', -2.8, 5.4, 5.6, 9], 'back': ['back', -6, 7.6, 12, 12], 'sleeve': ['left', -2, 8, 4, 6]}),
+                  area={'under': ['front', -3.25, 5.3, 6.5, 8.12], 'back': ['back', -5.2, 7, 10.4, 13.0], 'sleeve': ['left', -2, 8, 4, 6]}),
     'oversized': dict(trim=oversized, bend=.03, look='jersey', arms=76, stitch=[('hem cuff', 'twin', .8)],
-                      area={'chest': ['front', -6.5, 5.6, 13, 16], 'back': ['back', -6.5, 4.8, 13, 16], 'sleeve': ['left', -2.5, 4, 5, 4.6]}),
+                      area={'chest': ['front', -4.7, 5.2, 9.6, 12.0], 'back': ['back', -5.6, 5.3, 11.4, 14.25], 'sleeve': ['left', -2.5, 4, 5, 4.6]}),
     'polo': dict(trim=polo, bend=.02, look='jersey', arms=76, stitch=[('hem', 'twin', .8)],
-                 area={'chest': ['front', -5.5, 9.8, 11, 10], 'back': ['back', -6, 4.8, 12, 15], 'sleeve': ['left', -2, 3.4, 4, 4]}),
+                 area={'chest': ['front', -3.9, 8.8, 7.2, 9.0], 'back': ['back', -5.5, 4.6, 11.4, 14.25], 'sleeve': ['left', -2, 3.4, 4, 4]}),
     'shirt': dict(trim=shirt, bend=.03, look='weave', stitch=[('hem', 'one', .3), ('cuff', 'one', 2.28), ('cuff', 'one', .14)],
-                  area={'chest': ['front', -5.5, 5.4, 11, 12], 'back': ['back', -6, 6, 12, 14], 'sleeve': ['left', -2, 7, 4, 5]}),
+                  area={'chest': ['front', -3.8, 5.1, 7.8, 9.75], 'back': ['back', -5.3, 6.7, 10.4, 13.0], 'sleeve': ['left', -2, 7, 4, 5]}),
     'nehru': dict(trim=nehru, bend=.1, stiff={'FR.edge': 5, 'FL.edge': 5}, look='weave', over='kurta', open=.1, stitch=[('hem edge arm armR armL', 'one', .22)],
-                  area={'under': ['front', -2.6, 15.9, 5.2, 9], 'back': ['back', -5.5, 6, 11, 13]}),
+                  area={'under': ['front', -3.3, 6.7, 6.6, 8.25], 'back': ['back', -5.7, 5, 11.4, 14.25]}),
     'bomber': dict(trim=bomber, bend=.06, stiff={'FR.edge': 5, 'FL.edge': 5}, look='weave', over='tshirt', open=.5, stitch=[('edge', 'one', .3)],
-                   area={'under': ['front', -2.8, 5.4, 5.6, 9], 'back': ['back', -6, 5.4, 12, 13], 'sleeve': ['left', -2, 8, 4, 6]}),
+                   area={'under': ['front', -3.3, 6.4, 6.8, 8.5], 'back': ['back', -4.8, 5.1, 9.8, 12.25], 'sleeve': ['left', -2, 8, 4, 6]}),
 }
 
 
@@ -211,8 +211,8 @@ def hang(name, spec, out):
     x, v, states = c.x, c.v, [calm(c.x)]
     if under:                                                  # a jacket swings with what it lies on, or that would come through
         body = np.unique(under[0][1])
-        far, near = cKDTree(under[0][0][body]).query(x, k=12)
-        w = 1 / (far + .3) ** 2; w /= w.sum(1, keepdims=True)
+        far, near = cKDTree(under[0][0][body]).query(x, k=40)
+        w = 1 / (far + .6) ** 2; w /= w.sum(1, keepdims=True)
         return g, states + [x + ((q - under[0][0])[body][near] * w[..., None]).sum(1) for q, _ in under[1:]]
     top = np.clip((-1.5 - x[:, 1:2]) / 4.5, 0, 1); top = top * top * (3 - 2 * top)
     for way in (np.sin(TILT), -np.cos(TILT), 0), (0, -np.cos(TILT), np.sin(TILT)):

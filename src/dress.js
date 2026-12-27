@@ -19,7 +19,7 @@ function surface(name, part, [x0, y0, w, h]) {
   const at = (u, v) => { const a = Math.min(cols - 1.001, Math.max(0, u * (cols - 1))), b = Math.min(rows - 1.001, Math.max(0, v * (rows - 1))), i = a | 0, j = b | 0, p = a - i, q = b - j, G = (m, n) => grid[n * cols + m]; return [0, 1, 2].map((k) => (G(i, j)[k] * (1 - p) + G(i + 1, j)[k] * p) * (1 - q) + (G(i, j + 1)[k] * (1 - p) + G(i + 1, j + 1)[k] * p) * q); };
   surfaces.set(key, at); return at;
 }
-/** The largest box of a given shape at the top of a place on the piece: [x, y, w, h]. */
+/** The largest box of a given shape at the top of a place on the piece: [x, y, w, h]. The places are measured: scripts/room.mjs finds where no fold, jacket or string hides a letter. */
 const fit = ([, x, y, w, h], tall) => { const wide = Math.min(w, h / tall); return [x + (w - wide) / 2, y, wide, wide * tall]; };
 
 const v = new THREE.Vector3();

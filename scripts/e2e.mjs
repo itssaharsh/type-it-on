@@ -9,6 +9,7 @@ const names = (p) => p.evaluate(() => tio.people.map((x) => x.name).join(" ")), 
 
 const p = await open(8487, {}); await p.waitForFunction(() => tio.look.now.pattern); ok("starts with a look", (await now(p)).text === "Sorry we’re late");
 await p.keyboard.type("Only here for cake"); ok("typing anywhere writes the words", (await now(p)).text === "Only here for cake", (await now(p)).text); await p.keyboard.press("Enter");
+await p.waitForTimeout(3000); for (const text of ["नमस्ते दोस्तों", "Cake 🎂", "Only here for cake"]) { await p.fill("#text", text); await p.waitForTimeout(1500); } ok("Hindi and emoji come and go", (await now(p)).text === "Only here for cake");
 await p.click('.swatch[data-id="ajrakh"]'); ok("a design goes on all over", (await now(p)).pattern === "ajrakh" && (await now(p)).place === "all"); await p.click('#where [data-place="chest"]'); ok("and to the chest", (await now(p)).place === "chest"); await p.click("#undo"); ok("undo", (await now(p)).place === "all");
 await p.locator('.tag[data-id="jem"]').click(); await p.locator('.piece[data-piece="kurta"]').click(); await p.waitForFunction(() => document.querySelector("#closet").hidden); ok("one person changes", (await now(p)).wear.jem === "kurta" && /Kurta/.test(await p.locator('.tag[data-id="jem"]').textContent())); await shot(p, "changed");
 await p.locator('.tag[data-id="raj"]').click(); await p.click("#same"); await p.locator('.piece[data-piece="hoodie"]').click(); ok("the same for everybody", new Set(Object.values((await now(p)).wear)).size === 1); await p.click("#done");

@@ -3,9 +3,9 @@ export const PRINT = { w: 12, h: 15 };                       // the print area, 
 export const LIMIT = { chars: 120, lines: 6 };
 export const INKS = { tomato: "#d3190f", blue: "#1735c4", green: "#0d6b45", plum: "#8a1456", black: "#1b1b20" };
 export const FACES = {
-  iron: { name: "Iron-on", css: "Caprasimo", weight: 400, ttf: "/font/caprasimo.ttf", cap: .7, lead: .9, most: 3.1 },
-  block: { name: "Block", css: "Archivo Black Cut", weight: 900, ttf: "/font/archivo-900.ttf", cap: .69, lead: .86, most: 3.1 },
-  tall: { name: "Tall", css: "Sofia Tall", weight: 900, ttf: "/font/sofia-xc-900.ttf", cap: .68, lead: .82, most: 4.4 },
+  iron: { name: "Iron-on", css: "Caprasimo", weight: 400, ttf: "/font/caprasimo.ttf", cap: .7, lead: .9, most: 4.6 },
+  block: { name: "Block", css: "Archivo Black Cut", weight: 900, ttf: "/font/archivo-900.ttf", cap: .69, lead: .86, most: 4.6 },
+  tall: { name: "Tall", css: "Sofia Tall", weight: 900, ttf: "/font/sofia-xc-900.ttf", cap: .68, lead: .82, most: 6 },
 };
 const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 export const letters = (s) => Array.from(segments.segment(s), (g) => g.segment);
