@@ -63,6 +63,72 @@ class Fit(unittest.TestCase):
         self.assertEqual((e.exception.code, e.exception.status), ('FEW_POINTS', 422))
 
 
+def hung(name, blank=None):
+    """The measuring garment, bent and unevenly lit on a plain ground -> photo, its mask, the place of each pixel in the garment's picture. blank: a part (see fit.PARTS) that shows no marks."""
+    g, (pic, bare) = fit.garment(name), (cv2.imread(os.path.join(ROOT, 'lib/measure', name + t + '.png')) for t in ('', '-blank'))
+    if blank:
+        pic = np.where(cv2.resize(g['code'], pic.shape[1::-1], interpolation=cv2.INTER_NEAREST)[..., None] == blank, bare, pic)
+    f = 16 / g['inch']                       # to 16 pixels an inch, as in a photo
+    w, h = (int(round(s * f)) for s in pic.shape[1::-1])
+    small, code = cv2.resize(pic, (w, h), interpolation=cv2.INTER_AREA), cv2.resize(g['code'], (w, h), interpolation=cv2.INTER_NEAREST)
+    y, x = np.mgrid[:h, :w].astype(np.float32)
+    mx, my = x + .02 * (y - h / 2) + 5 * np.sin(y / 90), y - .03 * (x - w / 2) + 4 * np.sin(x / 70 + 1)
+    on = cv2.remap(code, mx, my, cv2.INTER_NEAREST) > 0
+    light = .8 + .15 * np.sin(x / 110 + y / 160)
+    photo = np.where(on[..., None], cv2.remap(small, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE) * light[..., None], (96, 120, 88)).clip(0, 255).astype(np.uint8)
+    return cv2.imdecode(cv2.imencode('.jpg', photo, [cv2.IMWRITE_JPEG_QUALITY, 90])[1], 1), on.astype(np.uint8) * 255, (np.dstack([mx, my]) + .5) / f - .5
+
+
+class Garments(unittest.TestCase):
+    def check(self, name, want):
+        photo, mask, there = hung(name)
+        maps, parts, numbers, clean = fit.fit_garment(photo, mask, name)
+        self.assertEqual(set(maps), want)
+        for part, m in maps.items():
+            ys, xs = (v[::37] for v in np.nonzero((parts == fit.PARTS[part]) & (cv2.erode(mask, np.ones((25, 25))) > 0)))
+            flat, on = fit.flat_at(name, there[ys, xs], fit.PARTS[part])
+            self.assertGreater(on.mean(), .95, part)
+            u, v = ((flat[on] - m['box'][:2]) / m['box'][2:] * [m['cols'] - 1, m['rows'] - 1]).astype(np.float32).T
+            got = cv2.remap(m['pts'].astype(np.float32).reshape(m['rows'], m['cols'], 2), u[:, None], v[:, None], cv2.INTER_LINEAR)[:, 0]
+            off = np.linalg.norm(got - np.c_[xs, ys][on], axis=1)
+            self.assertLess(np.median(off), 1, part)
+            self.assertLess(np.quantile(off, .9), 3, part)
+        own = cv2.erode(((parts > 0) & (parts < 4)).astype(np.uint8), np.ones((9, 9))) > 0
+        ab = lambda a: np.hypot(*(cv2.cvtColor(a, cv2.COLOR_BGR2LAB).astype(float)[own][:, 1:] - 128).T)
+        self.assertGreater((ab(photo) > 20).mean(), .1)      # the check can see marks
+        self.assertLess((ab(clean) > 20).mean(), .001)
+        out = (parts == 0) | (parts == 6)
+        self.assertTrue(np.array_equal(clean[out], photo[out]))
+
+    def test_tshirt(self):
+        self.check('tshirt', {'front', 'left', 'right'})
+
+    def test_kurta(self):
+        self.check('kurta', {'front', 'left', 'right'})
+
+    def test_hoodie(self):
+        self.check('hoodie', {'front', 'left', 'right'})
+
+    def test_denim(self):                    # the T-shirt under the jacket has no sleeve to see
+        self.check('denim', {'front'})
+
+    def test_sleeve_without_marks(self):     # is left out and says so, the shirt still counts
+        photo, mask, _ = hung('tshirt', blank=2)
+        maps, parts, numbers, _ = fit.fit_garment(photo, mask, 'tshirt')
+        self.assertEqual(set(maps), {'front', 'right'})
+        self.assertEqual(numbers['perPart']['left']['out'], 'too few marks read')
+        self.assertFalse((parts == 2).any())
+
+    def test_request(self):
+        photo, mask, _ = hung('tshirt')
+        body = {k: 'data:image/png;base64,' + base64.b64encode(cv2.imencode('.png', v)[1].tobytes()).decode() for k, v in (('image', photo), ('mask', mask))}
+        j = json.loads(json.dumps(fit.fit_request({**body, 'garment': 'tshirt'})))
+        self.assertEqual(len(j['maps']['front']['pts']), j['maps']['front']['cols'] * j['maps']['front']['rows'])
+        self.assertTrue(j['parts'].startswith('data:image/png') and j['clean'].startswith('data:image/jpeg'))
+        with self.assertRaises(fit.FitError):
+            fit.fit_request({**body, 'garment': '../secret'})
+
+
 class Http(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
