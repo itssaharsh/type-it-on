@@ -1,7 +1,7 @@
 // What the print shop gets: a zip with a folder for each piece, in it a PNG for every place that is printed, a READ-ME and the order list.
 // A file is painted, read and packed in strips, so that no canvas is larger than a phone allows; empty is bare cloth, and blue stands for the lines to cut along.
 import { PIECES, CLOTHS, plan, inkOn } from "./look.js";
-import { FACES, fontOf, set } from "./type.js";
+import { FACES, fontOf, set, patch } from "./type.js";
 import { DESIGNS } from "./designs.js";
 import { piles, saysOn, orderCsv, designName, nounOf } from "./order.js";
 import { fileBase } from "./order-view.js";
@@ -141,8 +141,8 @@ export async function printFile({ look, people, heads, own, progress = () => {} 
   /** The words with their place at (x, y), u pixels an inch; bare: cloth without print round them, as in words.js. */
   function write(x, y, u, bare) {
     c.save(); c.translate(x, y); c.textAlign = "center"; c.textBaseline = "alphabetic"; c.lineJoin = "round"; c.strokeStyle = "#000"; c.fillStyle = "#f00";
-    const each = (draw) => { for (const l of laid.letters) { c.font = fontOf(laid.face, l.size * u); draw(l, l.x * u, l.y * u); } };
-    if (bare) each((l, x, y) => { c.lineWidth = Math.min(0.9, 0.2 + l.size * 0.16) * u; c.strokeText(l.c, x, y); });
+    const each = (draw) => { for (const l of laid.letters) { c.font = fontOf(laid.face, l.size * u, l.c); draw(l, l.x * u, l.y * u); } };
+    if (bare) { c.fillStyle = "#000"; for (const l of laid.letters) patch(c, laid.face, l, u); c.fillStyle = "#f00"; }
     each((l, x, y) => c.fillText(l.c, x, y)); c.restore();
   }
   function cloth({ polygons, box: [x0, y0], w, h, tile, band, words, dpi }) {
