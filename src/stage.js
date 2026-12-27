@@ -7,7 +7,7 @@ export class Stage {
   constructor(canvas, ink) {
     const gl = this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.toneMapping = THREE.NoToneMapping;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(20, 1, 1, 120); this.tapes = []; this.look = { x: 0, y: 0 }; this.eye = { x: 0, y: 0 };
-    const sun = this.sun = new THREE.DirectionalLight("#fff3e6", 2.75); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 4; this.sky = new THREE.HemisphereLight("#ffffff", ink, 1); this.scene.add(sun, sun.target, this.sky);
+    const sun = this.sun = new THREE.DirectionalLight("#fff3e6", 2.75); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 4; this.sky = new THREE.HemisphereLight("#ffffff", ink, 1.2); this.scene.add(sun, sun.target, this.sky);
     // The wall is exactly the ink of the page; the light only throws shadows on it.
     const paint = new THREE.MeshBasicMaterial(); paint.onBeforeCompile = (s) => { Object.assign(s.uniforms, wave); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPlace;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.)).xy;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vPlace; " + inkGLSL).replace("#include <color_fragment>", "diffuseColor.rgb = inkAt(vPlace, .5);"); };
     this.under = new THREE.MeshBasicMaterial(); this.tops = { value: [0, 0, 0, 0, 0] }; const plane = new THREE.PlaneGeometry(1, 1); this.wall = new THREE.Group(); this.shade = new THREE.ShadowMaterial({ opacity: .55 }); const shade = new THREE.Mesh(plane, this.shade);
@@ -29,7 +29,8 @@ export class Stage {
   }
   /** World place of a point given in CSS px inside the window when the camera is at that stop. */
   at(px, py, stop, z = 0) { const k = (this.D - z) / this.D; return { x: (px - this.W / 2) / 100 * k, y: -this.stops[stop].top / 100 + (this.H / 2 - py) / 100 * k, k: k / 100 }; }
-  setInk(hex) { this.sky.groundColor.set(hex); this.shade.color.set(hex).multiplyScalar(.12); this.under.color.set(hex).multiplyScalar(.2); }
+  /** The light from below carries a little of the ink; white cloth stays white. */
+  setInk(hex) { this.sky.groundColor.set(hex).lerp(new THREE.Color("#ffffff"), .6); this.shade.color.set(hex).multiplyScalar(.12); this.under.color.set(hex).multiplyScalar(.2); }
   step(dt, scroll) {
     const { eye, look } = this, k = 1 - Math.exp(-dt * 5); eye.x += (look.x - eye.x) * k; eye.y += (look.y - eye.y) * k; const moves = Math.abs(look.x - eye.x) + Math.abs(look.y - eye.y) > .002;
     const y = -scroll / 100; this.camera.position.set(eye.x, y + eye.y, this.D); this.camera.lookAt(eye.x * .45, y + eye.y * .45, -.35); this.y = y; this.sun.position.set(-10, y + 3, 13); this.sun.target.position.set(0, y - .6, 0); return moves;

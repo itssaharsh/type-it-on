@@ -7,6 +7,8 @@ export const inkTexture = (c) => { const t = new THREE.CanvasTexture(c); t.color
 const ruler = document.createElement("canvas").getContext("2d");
 export const measure = (s, f) => { ruler.font = fontOf(f, 200); return ruler.measureText(s).width / 200; };
 /** A canvas with only the finished words: for the print file, and for pictures that do not move. */
+/** Bare cloth round the words (blue), so that they stay readable on a printed cloth. */
+function halo(g, face, placed) { const u = g.canvas.width / PRINT.w; g.save(); g.globalCompositeOperation = "destination-over"; g.strokeStyle = g.fillStyle = "#00f"; g.lineJoin = "round"; for (const l of placed) { if (l.a <= 0) continue; g.font = fontOf(l.face ?? face, l.size * u); g.lineWidth = Math.min(.9, .2 + l.size * .16) * u; g.strokeText(l.c, l.x * u, l.y * u); g.fillText(l.c, l.x * u, l.y * u); } g.restore(); }
 export function sheet(design, px) { const c = inkCanvas(px), laid = set(design, measure); if (laid.letters.length) paint(c.getContext("2d"), laid.face, design.ink, laid.letters.map((l) => ({ ...l, a: 1 }))); return c; }
 
 let ids = 0;
@@ -28,6 +30,7 @@ export class Words {
     delete design.wait; this.design = design; this.dirty = true;
   }
   get text() { return this.design.text; }
+  get laid() { return set(this.design, () => 1).face; }
   step(dt) {
     let moving = false; const f = set(this.design, () => 1).face;
     for (const l of this.live) {
@@ -36,6 +39,6 @@ export class Words {
       if (l.turn !== undefined) { l.turn -= dt; moving = true; if (l.turn <= 0) { l.face = f; l.ink = this.design.ink; l.pop = Math.max(l.pop, .7); l.turn = undefined; } }
     }
     if (!moving && !this.dirty) return false; this.dirty = moving;
-    paint(this.context, f, this.design.ink, this.live.map((l) => { const k = 1 + .22 * l.pop * l.pop; return { ...l, size: l.size * k, y: l.y + l.size * (k - 1) * .35 }; })); this.texture.needsUpdate = true; return true;
+    const now = this.live.map((l) => { const k = 1 + .22 * l.pop * l.pop; return { ...l, size: l.size * k, y: l.y + l.size * (k - 1) * .35 }; }); paint(this.context, f, this.design.ink, now); if (this.bare) halo(this.context, f, now); this.texture.needsUpdate = true; return true;
   }
 }
