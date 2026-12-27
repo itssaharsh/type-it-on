@@ -1,4 +1,4 @@
-"""python scripts/make_person.py raj Raj L: reads the measuring try-on people/raj/measured.jpg after scripts/cut.mjs.
+"""python scripts/make_person.py raj Raj L denim: reads the measuring try-on people/raj/measured.jpg after scripts/cut.mjs.
 Writes people/raj/clean.jpg (the shirt without its marks) and public/people/raj/person.json. Then cut.mjs once more, for clean.jpg.
 Without a try-on yet, the person stands on the page in their own clothes."""
 import json, os, sys
@@ -10,9 +10,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, os.path.join(ROOT, 'lib'))
 import fit  # noqa: E402
 
-who, name, size = sys.argv[1:4]
+who, name, size, wear = sys.argv[1:5]
 src, out = os.path.join(ROOT, 'people', who), os.path.join(ROOT, 'public/people', who)
-person = {'id': who, 'name': name, 'size': size, 'sample': True, 'before': 'before.jpg', 'cutBefore': 'cut-before.png', 'landmarks': json.load(open(src + '/look.json'))['landmarks']}
+person = {'id': who, 'name': name, 'size': size, 'wear': wear, 'sample': True, 'before': 'before.jpg', 'cutBefore': 'cut-before.png', 'landmarks': json.load(open(src + '/look.json'))['landmarks']}
 im = cv2.imread(src + '/measured.jpg')
 if im is None:
     with open(out + '/person.json', 'w') as f:

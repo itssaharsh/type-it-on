@@ -1,0 +1,4 @@
+raj:Raj:L:denim
+harsh:Harsh:XL:hoodie
+joey:Joey:M:kurta
+jem:Jem:M:tshirt
