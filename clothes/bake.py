@@ -1,0 +1,250 @@
+"""Makes the clothes for the browser: bake.py OUT NAME ...  cuts, hangs, trims, shades and packs each piece as OUT/NAME.bin.
+A jacket hangs over the T-shirt, so bake that one first.
+
+NAME.bin is a gzip of: the length of the JSON (4 bytes), the JSON, then for n points, one after the other:
+place x, y, z (y down, steps of head.step); place with gravity 14 degrees to the right minus place, and 14 degrees towards us minus place (steps of .01);
+cloth place x, y (steps of .005); normal x, y (bytes, folded octahedron, y up); part; light on the outside, light on the inside; then 3 x t corners.
+Numbers of two bytes are differences to the one before, zigzag, all low bytes and then all high bytes."""
+import gzip
+import json
+import pickle
+import sys
+import time
+import numpy as np
+import cut
+from cut import PARTS
+from hang import Cloth, Form, Skin
+from trim import Make, inset, unit
+
+TILT = np.radians(14)
+
+
+def tshirt(m):
+    rib = [(-.12, .02), (-.1, .07), (.05, .115), (.55, .115), (.68, .07), (.7, .02), (.6, -.02), (-.05, -.03)]
+    m.band(m.loop(), rib, True, 'trim', lean=(0, .25, 0))
+    for e in ('F.hem', 'B.hem', 'SR.cuff', 'SL.cuff'):
+        m.hem(e)
+
+
+def stand(m, high, gap=1, lean=(0, 1.6, 0), thick=.05):
+    """A stand collar with round corners, open in front."""
+    ids = m.loop()[gap:-gap]
+    p = m.frame(ids, smooth=1.5)[0]
+    l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    c = np.minimum(np.minimum(l, l[::-1]), .6)
+    h = (high - .6 + np.sqrt(np.maximum(0, .36 - (.6 - c) ** 2))) / high
+    ring = [(-.14, thick), (0, thick * 2.2), (high * .5, thick * 2), (high * .93, thick * 1.7), (high, thick * .4), (high * .93, -thick), (high * .5, -thick), (-.1, -thick)]
+    m.band(ids, ring, False, 'collar', lean=lean, high=h)
+
+
+def kurta(m):
+    stand(m, 1.15)
+    x = .62
+    m.patch([(-x, 3.32), (x, 3.32), (x, 14.6), (0, 15.3), (-x, 14.6)], 'F', .085, h=.42, stitch=('one', .1))
+    for y in (4.6, 7.4, 10.2, 13.):
+        m.button((0, y), 'F', .2, lift=.16)
+    for e in ('F.hem', 'B.hem', 'SR.cuff', 'SL.cuff', 'F.slitR', 'F.slitL', 'B.slitR', 'B.slitL'):
+        m.hem(e, .7)
+
+
+def hoodie(m):
+    # The pocket: its slanted edges stand off a little.
+    m.patch([(-4.2, 15.9), (4.2, 15.9), (6.7, 20.6), (6.7, 24.1), (-6.7, 24.1), (-6.7, 20.6)], 'F', lambda q: .1 + .12 * np.exp(-np.abs(np.abs(q[:, 0]) - 4.2 - (q[:, 1] - 15.9) * .53) / .8) * (q[:, 1] < 21), h=.5, stitch=('twin', .22))
+    for s, y in ((1, 12.2), (-1, 11.4)):
+        m.cord([(s * .75, 3.9), (s * 1.15, 5.2), (s * 1.3, 8), (s * 1.2, y)], 'F')
+        m.button((s * .75, 3.95), 'F', .17, 'metal', .05)
+    for e in ('HR.face', 'HL.face'):
+        m.hem(e, .3, .035)
+    for e in ('RF.end', 'RB.end', 'CR.end', 'CL.end'):
+        m.hem(e, .5, .13)
+
+
+def denim(m):
+    m.collar(m.loop('FR.neck FL.neck'), fall=2.7, point=1.2, tip=1.1, skin=Skin(m.x, m.g['who'][m.g['tri']]))
+    for k, s in (('R', 1), ('L', -1)):
+        f = 'F' + k
+        m.strip(f + '.edge', 1.35, .06)
+        m.strip(f + '.hem', 1.7, .11)
+        m.strip(f'S{k}.cuff', 2., .09)
+        m.patch([(s * x, y) for x, y in [(4.3, 7.7), (8.5, 7.7), (8.5, 9.3), (6.4, 10.2), (4.3, 9.3)]], f, .1, h=.42, stitch=('twin', .2))
+        m.button((s * 6.4, 9.45), f, .27, 'metal', .19)
+        m.button((-s * 1.2, m.g['flat'][m.g['edge'][f'S{k}.cuff'], 1].max() - 1), f'S{k}', .3, 'metal', .17)
+        for e in (f + '.hem', f + '.edge', f'S{k}.cuff'):
+            m.hem(e, .9, .13)
+        # Flat seams: the yoke, and two that run down from the pocket.
+        for q in ([(3.8, 7.6), (9.4, 7.6)], [(4.6, 9), (5.6, 22.6)], [(8.2, 9), (7.7, 22.2)]):
+            m.drawn += [('front', kind, np.array(q) * [s, 1]) for kind in ('seam', 'twin')]
+        m.drawn += [('back', kind, np.array([(s * 5., 6.6), (s * 3.4, 22)])) for kind in ('seam', 'twin')]
+    m.drawn += [('back', kind, np.array([(-9.6, 6.2), (0, 6.8), (9.6, 6.2)])) for kind in ('seam', 'twin')]
+    for y in (5.2, 9.2, 13.2, 17.2, 21.2):
+        e = inset(m.g, 'FR.edge', .68)
+        m.button((np.interp(y, e[::-1, 1], e[::-1, 0]), y), 'FR', .3, 'metal', .14)
+        m.drawn.append(('front', 'one', np.array([(-np.interp(y, e[::-1, 1], e[::-1, 0]) + d, y) for d in (-.35, .35)])))
+    m.strip('B.hem', 1.7, .11)
+    m.hem('B.hem', .9, .13)
+
+
+NECK = {f'{p}.neck{k}': .93 for p in 'FB' for k in 'RL'} | {f'F{k}.neck': .95 for k in 'RL'}
+# bend: how stiff; look: which cloth the page draws; area: places for a print, x, y, width, height in inches of that part ("under": what an open jacket shows of the T-shirt).
+PIECES = {
+    'tshirt': dict(trim=tshirt, bend=.015, look='jersey', stitch=[('hem cuff', 'twin', .8)],
+                   area={'chest': ['front', -6, 5.6, 12, 15], 'back': ['back', -6, 4.6, 12, 15], 'sleeve': ['left', -2, 3.6, 4, 4]}),
+    'kurta': dict(trim=kurta, bend=.03, look='weave', stitch=[('hem cuff slitR slitL', 'one', .7)],
+                  area={'chest': ['front', -5.5, 15.9, 11, 10], 'back': ['back', -6, 5, 12, 14], 'sleeve': ['left', -2, 7, 4, 5], 'border': {'hem': 4.5, 'cuff': 2.6}}),
+    'hoodie': dict(trim=hoodie, bend=.05, stiff={'HR': 5, 'HL': 5, 'HR.face': 10, 'HL.face': 10}, look='fleece', stitch=[('face', 'one', 1.), ('hem', 'twin', .15)],
+                   area={'chest': ['front', -5.5, 5.4, 11, 9.8], 'back': ['back', -6, 7, 12, 14], 'sleeve': ['left', -2, 8, 4, 6]}),
+    'denim': dict(trim=denim, bend=.12, stiff={'FR.edge': 5, 'FL.edge': 5, 'FR.hem': 4, 'FL.hem': 4, 'B.hem': 4}, look='denim', over='tshirt', stitch=[('hem', 'twin', 1.6), ('hem edge cuff', 'one', .12), ('cuff', 'twin', 1.9), ('edge', 'twin', 1.25)],
+                  area={'under': ['front', -4, 5.2, 8, 15], 'back': ['back', -6, 7.6, 12, 12], 'sleeve': ['left', -2, 8, 4, 6]}),
+}
+
+
+def hang(name, spec, out):
+    pattern = getattr(cut, name)()
+    g = pattern.cut()
+    under = pickle.load(open(f'{out}/{spec["over"]}.pkl', 'rb')) if 'over' in spec else None
+    e = [k for k in NECK if k in g['edge']]
+    c = Cloth(g, bend=spec['bend'], tight={k: NECK[k] for k in e}, stiff=spec.get('stiff', {}))
+    form = Form(.1 if under else 0)
+    hood = np.zeros((c.n, 1), np.float32)
+    for q, s in (('HR', 1), ('HL', -1)) if name == 'hoodie' else ():           # the opening of the hood is held apart, its bag drawn down on the back
+        i = g['panel'] == g['names'].index(q)
+        (x, y), up = g['flat'][i].T, lambda q: np.clip(q, 0, 1)
+        c.pull[g['who'][i]] = np.c_[s * .6 * up(-y / 5) * up(1.3 - x / 8), -1.5 * up(-y / 6) * up(x / 8), -.4 * up(-y / 6)]
+        hood[g['who'][i]] = .6
+
+    def calm(x):                                               # thick fleece has no small creases
+        for _ in range(5 if hood.any() else 0):
+            x = x + hood * (c.mean @ x - x)
+        return x
+    c.fall(form, .5, gravity=(0, -.05, 0), drag=12, iron=.5)
+    if under:
+        c.under = Skin(*under[0]); c.touch = .3
+        c.hold[g['who'][np.concatenate([g['edge'][k] for k in e])]] = 0
+        k = np.isin(g['panel'], [g['names'].index(p) for p in ('FR', 'FL')])
+        c.pull[g['who'][k], 0] = np.sign(g['flat'][k, 0]) * np.clip(1 - (np.abs(g['flat'][k, 0]) - 2) / 8, 0, 1) * .5
+    c.fall(form, .9, arms=(42, 76))
+    c.fall(form, 1.2, drag=4)
+    s = np.abs(c.strain())
+    assert np.percentile(s, 95) < .2 and np.isfinite(c.x).all(), f'{name} is torn or stretched'
+    x, v, states = c.x, c.v, [calm(c.x)]
+    top = np.clip((-1.5 - x[:, 1:2]) / 4.5, 0, 1); top = top * top * (3 - 2 * top)
+    for i, way in enumerate(((np.sin(TILT), -np.cos(TILT), 0), (0, -np.cos(TILT), np.sin(TILT)))):
+        c.x, c.v = x.copy(), v * 0
+        if under:
+            c.under = Skin(*under[i + 1])
+        c.fall(form, .9, gravity=way, drag=5, lean=np.tan(TILT) * .8 * np.array([way[0] > 0, 0, way[2] > 0]))
+        states.append(states[0] + (calm(c.x) - states[0]) * top)
+    return g, states
+
+
+def light(p, n, tri, rays=110, cell=.22):
+    """How much sky every point sees, outside and inside: pictures of the depth from many sides."""
+    k = np.arange(rays) + .5
+    z, a = 1 - 2 * k / rays, k * 2.399963
+    ways = np.c_[np.sqrt(1 - z * z) * np.cos(a), z, np.sqrt(1 - z * z) * np.sin(a)]
+    w = np.array([[i, j, 4 - i - j] for i in range(5) for j in range(5 - i)]) / 4
+    dense = np.einsum('kc,tcd->ktd', w, p[tri]).reshape(-1, 3)
+    out, full = np.zeros((2, len(p))), np.zeros((2, len(p)))
+    for d in ways:
+        u = unit(np.cross(d, [.3, .9, .2])); v = np.cross(d, u)
+        q = np.stack([dense @ u, dense @ v], 1); lo = q.min(0) - 1
+        size = ((q.max(0) - lo) / cell + 3).astype(int)
+        i = ((q - lo) / cell).astype(int)
+        far = np.full(size.prod(), -1e9)
+        np.maximum.at(far, i[:, 0] * size[1] + i[:, 1], dense @ d)
+        sky = .75 + .25 * d[1]
+        for side, s in enumerate((1, -1)):
+            at = p + n * s * .16
+            j = ((np.stack([at @ u, at @ v], 1) - lo) / cell).astype(int)
+            seen = far[np.clip(j[:, 0], 0, size[0] - 1) * size[1] + np.clip(j[:, 1], 0, size[1] - 1)] < at @ d + .2
+            c = np.maximum(0, n @ d * s) * sky
+            out[side] += seen * c; full[side] += c
+    a = out / np.maximum(full, 1e-6)
+    m = np.ones(len(p)); s = a.copy()                          # neighbours share, so that single rays do not show
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        for i, j in ((i, j), (j, i)):
+            for side in (0, 1):
+                np.add.at(s[side], tri[:, i], a[side][tri[:, j]])
+            np.add.at(m, tri[:, i], 1)
+    return s / m
+
+
+def lines(g, spec, drawn):
+    """What is drawn on the cloth: seams, and rows of stitches so far from an edge."""
+    out = []
+    flat, part = g['flat'], g['part']
+
+    def add(kind, q, p):
+        q = q[np.linspace(0, len(q) - 1, max(2, min(len(q), 24))).astype(int)] if len(q) > 24 and kind == 'seam' else q
+        q = q * [-1, 1] if p in (1, 3) else q
+        out.append([PARTS[p], kind, *np.round(q, 2).ravel().tolist()])
+    for pair in g['seams']:
+        for e in pair:
+            add('seam', flat[g['edge'][e]], part[g['edge'][e][0]])
+    for ends, kind, off in spec['stitch']:
+        for e, ids in g['edge'].items():
+            if e.split('.')[1] in ends.split() and part[ids[0]] < 4:
+                add(kind, inset(g, e, off), part[ids[0]])
+    for p, kind, q in drawn:
+        add(kind, q, PARTS.index(p))
+    return out
+
+
+def pack(path, head, arrays):
+    raw = []
+    for kind, a in arrays:
+        if kind == 2:
+            d = np.diff(a.astype(np.int64), prepend=0)
+            z = ((d << 1) ^ (d >> 63)).astype('<u2')
+            raw += [(z & 255).astype(np.uint8).tobytes(), (z >> 8).astype(np.uint8).tobytes()]
+        else:
+            raw.append(a.tobytes())
+    j = json.dumps(head, separators=(',', ':')).encode()
+    data = gzip.compress(len(j).to_bytes(4, 'little') + j + b''.join(raw), 9, mtime=0)
+    open(path, 'wb').write(data)
+    return len(data)
+
+
+def bake(name, out):
+    t0, spec = time.time(), PIECES[name]
+    g, states = hang(name, spec, out)
+    pickle.dump([(x, g['who'][g['tri']]) for x in states], open(f'{out}/{name}.pkl', 'wb'))
+    made = []
+    for x in states:
+        m = Make(g, x); spec['trim'](m); made.append(m.done()); drawn = m.drawn
+    p, n, flat, part, tri = made[0]
+    assert all(len(q[0]) == len(p) for q in made) and len(p) < 14000, f'{name}: {len(p)} points'
+    shade = light(p, n, tri)
+    flat = flat.copy()
+    flat[(part == 1) | (part == 3)] *= [-1, 1]                 # as seen by somebody who looks at that side
+    # Points in the order of the cloth, corners in the order of the points: small differences.
+    order = np.lexsort((np.arange(len(p)), np.r_[np.lexsort((g['flat'][:, 0], np.round(g['flat'][:, 1] / g['h'] / .866), g['panel'])).argsort(), np.arange(len(g['flat']), len(p))]))
+    back = order.argsort()
+    tri = back[tri]; r = tri.argmin(1)
+    tri = np.stack([tri[np.arange(len(tri)), (r + k) % 3] for k in range(3)], 1)
+    tri = tri[np.lexsort((tri[:, 1], tri[:, 0]))]
+    p, n, flat, part, shade = p[order], n[order], flat[order], part[order], shade[:, order]
+    sway = [(q[0][order] - p) for q in made[1:]]
+    n[np.abs(n).sum(1) < .1] = [0, 1, 0]
+    o = n / np.abs(n).sum(1, keepdims=True)
+    fold = (1 - np.abs(o[:, 1::-1])) * np.where(o[:, :2] >= 0, 1, -1)
+    o = np.where(o[:, 2:] < 0, fold, o[:, :2])
+    step = .002
+    down = p * [1, -1, 1]
+    ext = {PARTS[k]: [*np.floor(flat[part == k].min(0)).tolist(), *np.ceil(flat[part == k].max(0)).tolist()] for k in range(6) if (part == k).any()}
+    hem = {e: round(float(g['flat'][g['edge'][k], 1].max()), 2) for e, k in (('front', 'F.hem'), ('back', 'B.hem'), ('sleeve', 'SR.cuff')) if k in g['edge']}
+    span = np.concatenate([down] + [(q[0] * [1, -1, 1])[order] for q in made[1:]])
+    head = dict(name=name, n=len(p), t=len(tri), step=step, look=spec['look'], over=spec.get('over'), box=[np.round(down.min(0), 2).tolist(), np.round(down.max(0), 2).tolist()],
+                size=np.round(2 * np.abs(span[:, 0]).max(), 1).tolist(), low=round(float(span[:, 1].max()), 2), area=spec['area'], hem=hem, ext=ext, lines=lines(g, spec, drawn))
+    two = lambda a, s: [(2, np.round(a[:, k] / s).astype(int)) for k in range(a.shape[1])]
+    arrays = two(down, step) + two(sway[0] * [1, -1, 1], .01) + two(sway[1] * [1, -1, 1], .01) + two(flat, .005)
+    arrays += [(1, np.round(o[:, k] * 127).astype(np.int8)) for k in (0, 1)] + [(1, part.astype(np.uint8))] + [(1, np.round(np.clip(q, 0, 1) * 255).astype(np.uint8)) for q in shade]
+    arrays += [(2, tri[:, k]) for k in range(3)]
+    size = pack(f'{out}/{name}.bin', head, arrays)
+    np.savez(f'{out}/{name}.npz', x=made[0][0], tri=made[0][4], part=made[0][3])
+    print(f'{name}: {len(p)} points, {len(tri)} triangles, {size / 1024:.0f} KB, {time.time() - t0:.0f} s', flush=True)
+
+
+if __name__ == '__main__':
+    for name in sys.argv[2:]:
+        bake(name, sys.argv[1])
