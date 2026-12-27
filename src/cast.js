@@ -7,6 +7,8 @@ export function lineUp(people, most = 7) {
 export function stands(n, W, top, foot) {
   const phone = W < 760, tall = Math.max(120, foot - top);
   if (phone && n > 4) { const behind = Math.ceil(n / 2), t = Math.min(W / behind / 1.12, tall / 3.5); return Array.from({ length: n }, (_, i) => { const b = i < behind, k = b ? i : i - behind, of = b ? behind : n - behind; return { x: W * (k + .5) / of, y: top + t * (b ? .86 : 2.02), torso: t, back: b ? .7 : 0 }; }); }
-  const gap = Math.min(W * (phone ? .98 : .925) / n, tall * .78), t = Math.min(gap / (phone ? 1.09 : 1.56), tall / 2.36), spare = Math.max(0, tall - t * 2.36);
-  return Array.from({ length: n }, (_, i) => ({ x: W / 2 + (i - (n - 1) / 2) * gap, y: top + t * .86 + spare * .35 + (i % 2 ? 0 : t * .045), torso: t, back: 0 }));
+  const gap = Math.min(W * (phone ? .98 : .925) / n, tall * .78); let t = Math.min(gap / (phone ? 1.09 : 1.56), tall / 2.36), spare = Math.max(0, tall - t * 2.36);
+  if (!phone && spare > t) { t = Math.min(gap / 1.22, tall / 3.4); spare = tall - t * 2.36; }   // a tall window: closer together, so larger
+  // Shoes stand in the heap, however much room there is above.
+  return Array.from({ length: n }, (_, i) => ({ x: W / 2 + (i - (n - 1) / 2) * gap, y: Math.max(top + t * .86 + spare * .35, foot - t * 2.62) + (i % 2 ? 0 : t * .045), torso: t, back: 0 }));
 }

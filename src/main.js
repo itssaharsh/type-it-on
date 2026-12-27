@@ -96,15 +96,15 @@ $("#done").addEventListener("click", closeCloset); $("#same").addEventListener("
 const high = (el) => el.getBoundingClientRect().top + window.scrollY;
 function layout(now = true) {
   W = root.clientWidth; H = innerHeight; const phone = W < 760; stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 2 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
-  const tools = $("#tools"), top = high(tools) + tools.offsetHeight, shelf = high($("#shelf")) + (phone ? 14 : 0), label = phone ? 46 : 48, foot = shelf - label - (phone ? 16 : 22), slots = stands(crew.length, W, top + 8, foot - 4);
+  const low = $("#top").offsetHeight - 140, tools = $("#tools"), top = high(tools) + tools.offsetHeight, shelf = high($("#shelf")) + (phone ? 14 : 0), label = phone ? 46 : 48, foot = shelf - label - (phone ? 16 : 22), slots = stands(crew.length, W, top + 8, foot - 4);
   crew.forEach((f, i) => { const s = slots[i], z = -.35 - s.back, mine = picking === f.who.id, k = picking ? (mine ? 1.05 : .95) : 1, a = stage.at(s.x, s.y, 0, z); f.place({ x: a.x, y: a.y, torso: s.torso * a.k * k, z, floor: stage.floors[0] }, now); const b = $("#who").children[i], w = phone ? Math.min(96, W / crew.length - 6) : Math.min(180, s.torso * 1.3 + 30); for (const [key, v] of Object.entries({ x: s.x, y: s.back ? s.y + s.torso * .9 : foot + 4, w, tall: s.back ? 0 : foot - s.y + s.torso * .8 })) b.style.setProperty("--" + key, v + "px"); });
-  const t = slots[0]?.torso ?? 100; curtain.view({ rope: Math.min(...slots.map((s) => s.y)) + t * .05, foot: H - (phone ? 90 : 60), phone, torso: t });
+  const t = slots[0]?.torso ?? 100; curtain.view({ rope: Math.min(...slots.map((s) => s.y)) + t * .05, foot: low - (phone ? 90 : 60), phone, torso: t });
   // Nine pieces on one rope, on a phone on two.
-  const z = 2.9, n = closet.items.length || 9, per = phone ? Math.ceil(n / 2) : n, wide = (W - (phone ? 8 : 48)) / per, px = Math.min(wide / 30, phone ? 3.1 : 5.4), rowsAt = phone ? [H - 372, H - 196] : [H - Math.min(300, 42 * px + 96)]; $("#closet").style.setProperty("--head", rowsAt[0] - (phone ? 62 : 76) + "px");
+  const z = 2.9, n = closet.items.length || 9, per = phone ? Math.ceil(n / 2) : n, wide = (W - (phone ? 8 : 48)) / per, px = Math.min(wide / 30, phone ? 3.1 : 5.4), rowsAt = phone ? [low - 372, low - 196] : [low - Math.min(300, 42 * px + 96)]; $("#closet").style.setProperty("--head", rowsAt[0] - (phone ? 62 : 76) + "px");
   const span = (y, sag, stop = 0, z0 = z) => { const l = stage.at(-W * .08, y, stop, z0), r = stage.at(W * 1.08, y, stop, z0); return { left: l.x, right: r.x, y: l.y, sag: sag / 100 }; }; closet.span(rowsAt.map((y) => span(y, 9)), z, phone ? .018 : .028); closet.wide = W / 100; closet.z = z;
   closet.items.forEach((g, i) => { const row = phone ? Math.floor(i / per) : 0, k = i - row * per, of = row ? n - per : per, x = W / 2 + (k - (of - 1) / 2) * wide, a = stage.at(x, rowsAt[row], 0, z); closet.hang(g, a.x, row, px * a.k, i); const b = $("#pieces").children[i]; if (b) for (const [key, v] of Object.entries({ x, y: rowsAt[row] - 14, w: wide - 2, h: phone ? 168 : 42 * px + 66 })) b.style.setProperty("--" + key, v + "px"); });
   // Behind the rope it gets dark towards the floor, so that its pieces stand out from the ones that are worn.
-  { const a = stage.at(W / 2, rowsAt[0] - 190, 0, z - .4), b = stage.at(W / 2, H + 60, 0, z - .4); shadow.position.set(a.x, (a.y + b.y) / 2, z - .4); shadow.scale.set(W / 100 * 1.2, a.y - b.y, 1); }
+  { const a = stage.at(W / 2, rowsAt[0] - 190, 0, z - .4), b = stage.at(W / 2, low + 60, 0, z - .4); shadow.position.set(a.x, (a.y + b.y) / 2, z - .4); shadow.scale.set(W / 100 * 1.2, a.y - b.y, 1); }
   hangOrder(); placeWhere();
 }
 /** The last stop: what everybody wears, on one rope above their names. */
