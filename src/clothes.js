@@ -3,15 +3,16 @@
 // One unit is one inch, 0 is the middle of the neck at the height of the shoulders, y goes up. Scale the mesh as you like; turn it with rotation.y.
 import * as THREE from "three";
 
-export const NAMES = ["tshirt", "kurta", "hoodie", "denim"];
+export const NAMES = ["tshirt", "oversized", "polo", "shirt", "hoodie", "kurta", "denim", "bomber", "nehru"];
 /** name -> { head, geometry }; head.area holds the places for a print: [part, x, y, width, height] in inches of the flat part, y down. */
 export const kinds = {};
 
 export async function loadClothes(url, names = NAMES) {
+  // A piece that does not come is left out; without a T-shirt there is nothing to put on anybody.
   await Promise.all(names.map(async (name) => {
     const res = await fetch(url + name + ".bin"); if (!res.ok) throw new Error(name + ".bin: " + res.status);
     kinds[name] ??= unpack(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
-  }));
+  }).map((p, i) => (names[i] === "tshirt" ? p : p.catch((e) => console.warn(e.message)))));
   return kinds;
 }
 
@@ -105,20 +106,21 @@ float slub = noise(vFlat * 14.) + noise(vFlat * 5.) - 1.;
 #endif
 if (is(4.)) { float w = max(px.x, px.y) * 7., see = 1. - smoothstep(.35, .8, w), r = cos(vFlat.x * 7. * 6.2832); tall += r * .015 * see; base *= 1. - (.5 - r * .5) * .16 * see; }
 else if (is(6.)) { base = knob; metal = .25; vec2 h = abs(vFlat) - .2; base *= mix(1., .25, 1. - smoothstep(.09, .13, length(h))); }
-else if (is(7.)) { base = vec3(.62, .43, .27); metal = 1.; }
+else if (is(7.)) { base = vec3(.62, .43, .27); metal = 1.; if (vFlat.x > 5.) base *= mix(.55, smoothstep(-.3, .3, sin(vFlat.x * 44.)) * .8 + .2, 1. - smoothstep(.03, .08, px.x)); }
 if (is(8.)) within = 1.; if (!is(5.)) dye *= 1. - .88 * within;
 #if LOOK == 3
   base = mix(base, vec3(.62, .68, .76), .4 * within);
 #endif
 vec3 wet = ink * mix(1., .42, dye.g); diffuseColor.rgb = mix(base, wet, clamp(dye.r * (.95 + wool.x * wool.y * .08 + slub * .05), 0., 1.));
-diffuseColor.rgb = mix(diffuseColor.rgb, thread, sewn.g * .85);
+diffuseColor.rgb = mix(diffuseColor.rgb, thread.r < 0. ? mix(cloth * .82, vec3(.5), .12) : thread, sewn.g * .85);
 tall += (sewn.r - .5) * .09 * (1. - .6 * far); if (metal < .1) tall += wool.x * wool.y * .0035;`],
 ["#include <bumpmap_pars_fragment>", "vec3 bumped(vec3 n, float h, float face) { vec3 x = dFdx(vViewPosition), y = dFdy(vViewPosition), a = cross(y, n), b = cross(n, x); float d = dot(x, a) * face; return normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b)); }"],
 // The inside; but where the cloth turns away, single pixels of it show at the edge, and those pass for the outside.
 ["#include <normal_fragment_maps>", "if (!gl_FrontFacing && within < .5) normal = -normal; normal = bumped(normal, tall * vUnit, faceDirection);"],
 ["#include <lights_lambert_pars_fragment>", THREE.ShaderChunk.lights_lambert_pars_fragment.replace("saturate( dot( geometryNormal, directLight.direction ) )", "saturate( ( dot( geometryNormal, directLight.direction ) + .1 ) / 1.1 )")],
-["#include <aomap_fragment>", `float dim = mix(is(5.) ? .4 : .18, 1., gl_FrontFacing ? vSky.x : mix(vSky.x, vSky.y, within)); dim = mix(dim, .8, smoothstep(.15, .5, max(px.x, px.y)));      // a sliver thinner than a pixel must not show as a dark dot
- reflectedLight.indirectDiffuse *= dim / (1. - diffuseColor.rgb * .85 * (1. - dim));      // folds light each other with their own colour
+["#include <aomap_fragment>", `float dim = mix(is(5.) ? .4 : .18, 1., gl_FrontFacing ? vSky.x : mix(vSky.x, vSky.y, within));
+dim = mix(dim, .8, smoothstep(.15, .5, max(px.x, px.y)));      // a sliver thinner than a pixel must not show as a dark dot
+reflectedLight.indirectDiffuse *= dim / (1. - diffuseColor.rgb * .85 * (1. - dim));      // folds light each other with their own colour
 reflectedLight.directDiffuse *= mix(.45, 1., smoothstep(.1, .75, dim));
 // Soft fuzz catches light where the cloth turns away; metal and buttons take a small shine from the sun.
 float away = 1. - saturate(dot(normal, normalize(vViewPosition))); reflectedLight.directDiffuse *= 1. + away * away * away * .5 * (1. - metal);
@@ -130,11 +132,11 @@ const swap = (source, list) => list.reduce((s, [a, b]) => s.replace(a, () => b),
 const colour = (c) => (c?.value ? c : { value: new THREE.Color(c) }), shared = (v, make) => (v && typeof v === "object" && "value" in v ? v : { value: make(v) });
 
 export class Piece extends THREE.Mesh {
-  /** cloth, ink, thread, knob (the buttons): a colour, or a uniform { value } shared by many pieces; soak 0 to 1; swing: Vector2 (right, towards us; 1 is 14 degrees);
+  /** cloth, ink, thread (or else close to the cloth), knob (the buttons): a colour, or a uniform { value } shared by many pieces; soak 0 to 1; swing: Vector2 (right, towards us; 1 is 14 degrees);
    *  repeat { map, size: [w, h] }, chest, back, sleeve { map, rect: [x, y, w, h], part }, border { map, size: [w, h] }: textures with ink in red and deep ink in green, no colour space, sizes in inches; blue in a chest, back or sleeve map is bare cloth: it takes repeat and border away;
    *  only: "sleeves" prints the repeat on the sleeves alone; under: true for the piece below an open jacket (its head.over); fine: width of the drawing of seams in pixels. */
   constructor(name, o = {}) {
-    const kind = kinds[name], { head } = kind, u = { cloth: colour(o.cloth ?? "#f4f1ea"), ink: colour(o.ink ?? "#d3190f"), thread: colour(o.thread ?? (head.look === "denim" ? "#c98a3e" : "#cfc8ba")), knob: colour(o.knob ?? "#e9dfca"), soak: shared(o.soak, (v) => v ?? 1), swing: shared(o.swing, (v) => v ?? new THREE.Vector2()), under: { value: o.under ? (head.hem.sleeve > 15 ? 2 : 1) : 0 },
+    const kind = kinds[name], { head } = kind, u = { cloth: colour(o.cloth ?? "#f4f1ea"), ink: colour(o.ink ?? "#d3190f"), thread: colour(o.thread ?? (head.look === "denim" ? "#c98a3e" : new THREE.Color(-1, 0, 0))), knob: colour(o.knob ?? "#e9dfca"), soak: shared(o.soak, (v) => v ?? 1), swing: shared(o.swing, (v) => v ?? new THREE.Vector2()), under: { value: o.under ? (head.hem.sleeve > 15 ? 2 : 1) : 0 },
       on: { value: new THREE.Vector4() }, only: { value: 0 }, borderOn: { value: 0 }, repeatMap: { value: blank }, repeatSize: { value: new THREE.Vector2(1, 1) }, borderMap: { value: blank }, borderSize: { value: new THREE.Vector2(1, 1) }, hems: { value: new THREE.Vector2(head.hem.front ?? 99, head.hem.sleeve ?? 99) }, sleevePart: { value: 2 } };
     for (const a of ["chest", "back", "sleeve"]) { u[a + "Map"] = { value: blank }; u[a + "At"] = { value: new THREE.Vector4(0, 0, 1, 1) }; }
     const d = kind.details ??= details(head, o.fine ?? 2048); Object.assign(u, { details: { value: d.map }, from: { value: d.from }, scale: { value: d.scale } });
