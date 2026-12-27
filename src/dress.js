@@ -40,8 +40,8 @@ export class Garment {
     const arms = jacket && area.sleeve ? jacket : main, cloth = (piece) => ({ repeat: p.repeat && (p.only ? piece === arms : piece === main) ? clothOf(id) : null, only: p.only, sleeve: piece === arms ? on(p.sleeve, "sleeve", square(piece.head.area.sleeve)) : null });
     // What was there before and stays does not soak in again.
     const wet = Object.fromEntries(["repeat", "border", "chest", "back", "sleeve"].map((k) => [k, !this.shown || this.id !== id || this.shown[k] !== p[k] || k === "repeat" && this.shown.only !== p.only])); if (!this.shown || this.shown.chest === "words" && p.chest === "words") wet.chest = !this.shown; if (this.shown?.back === "words" && p.back === "words") wet.back = false; this.id = id;
-    main.print({ wet, ...cloth(main), border: p.border ? borderOf(id, main.head.area.border?.hem ?? 3) : null, chest: on(p.chest, "chest", p.chest === "spot" ? this.square : this.words.slice(1)), back: jacket ? null : on(p.back, "back", back) });
-    jacket?.print({ wet, ...cloth(jacket), back: on(p.back, "back", back) });
+    main.print({ keep: !dry, wet, ...cloth(main), border: p.border ? borderOf(id, main.head.area.border?.hem ?? 3) : null, chest: on(p.chest, "chest", p.chest === "spot" ? this.square : this.words.slice(1)), back: jacket ? null : on(p.back, "back", back) });
+    jacket?.print({ keep: !dry, wet, ...cloth(jacket), back: on(p.back, "back", back) });
     this.shown = p; if (!dry) { this.drying = 0; this.soak.value = 0; }
   }
   /** A point of the words (inches of their 12 x 15) in the world, like Figure.where. */
@@ -54,9 +54,10 @@ export class Garment {
   knock(side, force = 1) { this.aV = (this.aV ?? 0) + side * 1.6 * force; this.bV = (this.bV ?? 0) - .9 * force; }
   /** push: how hard the thing it hangs on moves to the side. True while it moves. */
   step(dt, t, push = 0) {
-    const breeze = t ? Math.sin(t * .8 + this.phase) * .07 + Math.sin(t * 1.37 + this.phase * 2) * .04 : 0;
+    const breeze = t ? Math.sin(t * 1.05 + this.phase) * .12 + Math.sin(t * 1.73 + this.phase * 2) * .06 : 0;
     this.aV = (this.aV ?? 0) + push * dt; turnTo(this, "a", breeze, dt, 46, 3.4); turnTo(this, "b", 0, dt, 60, 5); this.a = Math.max(-.62, Math.min(.62, this.a)); this.b = Math.max(-.5, Math.min(.5, this.b)); this.swing.set(this.a, this.b);
-    const was = this.yaw; turnTo(this, "yaw", this.to, dt, 74, 11.5); this.aV += (this.yaw - was) * -1.1; const near = Math.abs(this.to - this.yaw) < .2; turnTo(this, "hold", near ? 1 : 0, dt, 700, 32); this.body.rotation.y = this.yaw; for (const p of this.pegs) p.scale.setScalar(1.3 * Math.max(.001, this.hold));
+    const was = this.yaw; turnTo(this, "yaw", this.to, dt, 74, 11.5); this.aV += (this.yaw - was) * -1.1; const near = Math.abs(this.to - this.yaw) < .2; turnTo(this, "hold", near ? 1 : 0, dt, 700, 32); this.body.rotation.y = this.yaw < Math.PI / 2 ? this.yaw * .8 : Math.PI - (Math.PI - this.yaw) * .8;   // never edge on: nobody is left without it
+    for (const p of this.pegs) p.scale.setScalar(1.3 * Math.max(.001, this.hold));
     if (this.drying < 1) { this.drying = Math.min(1, this.drying + dt / .75); this.soak.value = this.drying; }
     return Boolean(t) || Math.abs(this.aV) + Math.abs(this.bV) + Math.abs(this.yawV) + Math.abs(this.to - this.yaw) > .01 || this.drying < 1;
   }

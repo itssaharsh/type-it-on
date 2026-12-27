@@ -63,7 +63,7 @@ vFlat = flatAt; vPart = part; vSky = sky; vUnit = length(modelViewMatrix[0].xyz)
 ["#include <shadowmap_vertex>", "if (dot(transformedNormal, mvPosition.xyz) > 0.) transformedNormal = -transformedNormal;\n#include <shadowmap_vertex>"]];
 
 const FRAGMENT = [["#include <common>", `#include <common>
-varying vec2 vFlat, vAt, vSky; varying float vPart, vUnit; uniform vec3 cloth, ink, thread, knob; uniform float soak, borderWet; uniform vec4 wets; uniform vec4 on; uniform vec2 repeatSize, borderSize, hems; uniform vec4 chestAt, backAt, sleeveAt; uniform float sleevePart, borderOn, only; uniform sampler2D repeatMap, chestMap, backMap, sleeveMap, borderMap, details;
+varying vec2 vFlat, vAt, vSky; varying float vPart, vUnit; uniform vec3 cloth, ink, thread, knob; uniform float soak, borderWet; uniform vec4 wets; uniform vec4 on; uniform vec2 repeatSize, borderSize, hems; uniform vec4 chestAt, backAt, sleeveAt; uniform float sleevePart, borderOn, only; uniform sampler2D repeatMap, chestMap, backMap, sleeveMap, borderMap, details, repeatWas, borderWas; uniform vec3 was; uniform vec4 wasSize;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
 // The print comes in from the middle of each motif, as wet dye runs along the threads. c: -1 to 1 across the motif.
@@ -86,9 +86,16 @@ float within = gl_FrontFacing ? 0. : smoothstep(.08, .3, abs(dot(normalize(vNorm
 // From far off a stitch is smaller than a pixel: blurred to a soft line of about a pixel, or it breaks into dots.
 vec2 px = fwidth(vFlat); float far = smoothstep(.025, .07, max(px.x, px.y)); vec2 wool = threads(vFlat, px); bool body = vPart < 3.5 || is(5.); vec4 sewn = vPart < 5.5 ? texture2D(details, vAt, 1.6 * far) : vec4(.5, 0., 0., 1.); vec2 dye = vec2(0.); float tall = 0., metal = 0.; vec3 base = cloth;
 vec2 cell = vFlat / repeatSize; vec2 all = texture2D(repeatMap, vec2(cell.x, -cell.y)).rg;
-if (only < .5 ? body : is(2.) || is(3.)) dye = all * on.x * drink(fract(cell) * 2. - 1., wets.x);
+if (only < .5 ? body : is(2.) || is(3.)) dye = all * on.x;
+float edge = is(0.) || is(1.) ? hems.x : hems.y; vec2 b = vec2(vFlat.x / borderSize.x, (edge - vFlat.y) / borderSize.y);
+// While a new design soaks in, the one before is still there.
+if (soak < 1.) {
+  vec2 old = texture2D(repeatWas, vec2(vFlat.x, -vFlat.y) / wasSize.xy).rg * was.x * float(was.z < .5 ? body : is(2.) || is(3.)), w = vec2(vFlat.x, edge - vFlat.y) / wasSize.zw, strip = texture2D(borderWas, w).rg;
+  if (was.y > .5 && vPart < 3.5 && w.y > 0. && w.y < 1.) old = strip;
+  dye = mix(old, dye, drink(fract(cell) * 2. - 1., max(wets.x, borderWet)));
+}
 vec3 spot = placed(chestMap, chestAt, wets.y) * on.y * float(is(0.)) + placed(backMap, backAt, wets.z) * on.z * float(is(1.)) + placed(sleeveMap, sleeveAt, wets.w) * on.w * float(is(sleevePart));
-float edge = is(0.) || is(1.) ? hems.x : hems.y; vec2 b = vec2(vFlat.x / borderSize.x, (edge - vFlat.y) / borderSize.y); vec2 band = texture2D(borderMap, b).rg;
+vec2 band = texture2D(borderMap, b).rg;
 if (borderOn > .5 && vPart < 3.5 && b.y > 0. && b.y < 1.) dye = mix(dye, band, drink(vec2(fract(b.x), b.y) * 2. - 1., borderWet));
 dye = max(dye * (1. - spot.b), spot.rg);
 // Uneven yarn and dye, seen from arm's length.
@@ -136,10 +143,11 @@ export class Piece extends THREE.Mesh {
   /** cloth, ink, thread (or else close to the cloth), knob (the buttons): a colour, or a uniform { value } shared by many pieces; soak 0 to 1; swing: Vector2 (right, towards us; 1 is 14 degrees);
    *  repeat { map, size: [w, h] }, chest, back, sleeve { map, rect: [x, y, w, h], part }, border { map, size: [w, h] }: textures with ink in red and deep ink in green, no colour space, sizes in inches; blue in a chest, back or sleeve map is bare cloth: it takes repeat and border away;
    *  wet: { chest: false, ... } names what is dry already while soak goes from 0 to 1;
+   *  keep: true leaves the design of before under the new one until that has soaked in;
    *  only: "sleeves" prints the repeat on the sleeves alone; under: true for the piece below an open jacket (its head.over); fine: width of the drawing of seams in pixels. */
   constructor(name, o = {}) {
     const kind = kinds[name], { head } = kind, u = { cloth: colour(o.cloth ?? "#f4f1ea"), ink: colour(o.ink ?? "#d3190f"), thread: colour(o.thread ?? (head.look === "denim" ? "#c98a3e" : new THREE.Color(-1, 0, 0))), knob: colour(o.knob ?? "#e9dfca"), soak: shared(o.soak, (v) => v ?? 1), swing: shared(o.swing, (v) => v ?? new THREE.Vector2()), under: { value: o.under ? (head.hem.sleeve > 15 ? 2 : 1) : 0 },
-      on: { value: new THREE.Vector4() }, wets: { value: new THREE.Vector4(1, 1, 1, 1) }, borderWet: { value: 1 }, only: { value: 0 }, borderOn: { value: 0 }, repeatMap: { value: blank }, repeatSize: { value: new THREE.Vector2(1, 1) }, borderMap: { value: blank }, borderSize: { value: new THREE.Vector2(1, 1) }, hems: { value: new THREE.Vector2(head.hem.front ?? 99, head.hem.sleeve ?? 99) }, sleevePart: { value: 2 } };
+      on: { value: new THREE.Vector4() }, wets: { value: new THREE.Vector4(1, 1, 1, 1) }, borderWet: { value: 1 }, repeatWas: { value: blank }, borderWas: { value: blank }, was: { value: new THREE.Vector3() }, wasSize: { value: new THREE.Vector4(1, 1, 1, 1) }, only: { value: 0 }, borderOn: { value: 0 }, repeatMap: { value: blank }, repeatSize: { value: new THREE.Vector2(1, 1) }, borderMap: { value: blank }, borderSize: { value: new THREE.Vector2(1, 1) }, hems: { value: new THREE.Vector2(head.hem.front ?? 99, head.hem.sleeve ?? 99) }, sleevePart: { value: 2 } };
     for (const a of ["chest", "back", "sleeve"]) { u[a + "Map"] = { value: blank }; u[a + "At"] = { value: new THREE.Vector4(0, 0, 1, 1) }; }
     const d = kind.details ??= details(head, o.fine ?? 2048); Object.assign(u, { details: { value: d.map }, from: { value: d.from }, scale: { value: d.scale } });
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.defines = { LOOK: LOOKS[head.look] }; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = swap(s.vertexShader, VERTEX); s.fragmentShader = swap(s.fragmentShader, FRAGMENT); }; m.customProgramCacheKey = () => "cloth" + head.look;
@@ -150,6 +158,7 @@ export class Piece extends THREE.Mesh {
   /** Puts designs on: { repeat, only, chest, back, sleeve, border }; null takes one off, what is not named stays. */
   print(o) {
     const { u } = this, tex = (d) => { d.map.colorSpace = THREE.NoColorSpace; return d.map; };
+    if (o.keep) { u.repeatWas.value = u.repeatMap.value; u.borderWas.value = u.borderMap.value; u.was.value.set(u.on.value.x, u.borderOn.value, u.only.value); u.wasSize.value.set(...u.repeatSize.value, ...u.borderSize.value); }
     if ("repeat" in o) { u.on.value.x = o.repeat ? 1 : 0; if (o.repeat) { const t = u.repeatMap.value = tex(o.repeat); t.wrapS = t.wrapT = THREE.RepeatWrapping; u.repeatSize.value.set(...o.repeat.size); } }
     const { wet = {} } = o; u.wets.value.set(...["repeat", "chest", "back", "sleeve"].map((k) => Number(wet[k] !== false))); u.borderWet.value = Number(wet.border !== false);
     if ("only" in o) u.only.value = o.only === "sleeves" ? 1 : 0;
