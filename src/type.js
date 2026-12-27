@@ -32,9 +32,9 @@ function breaks(text, wide, f) {
 /** Every letter with its place in inches from the top left of the print area: x its middle, y its baseline, i its place in the text. measure(string, face) gives the width at size 1. */
 export function set(design, measure) {
   const f = FACES[design.face] ?? FACES.iron, up = tidy(design.text).toUpperCase(), wide = (s) => measure(s, f), lines = breaks(up, wide, f); if (!lines.length) return { size: 0, letters: [], lines, face: f };
-  const size = Math.min(f.most, PRINT.w * .97 / Math.max(...lines.map(wide)), 10.5 / (lines.length * f.lead)) * (design.scale ?? 1), out = [], all = letters(up); let i = 0;
+  const size = Math.min(f.most, PRINT.w * .97 / Math.max(...lines.map(wide)), 10.5 / (lines.length * f.lead)) * (design.scale ?? 1), out = [], all = letters(up), over = /\p{M}/u.test(up.normalize("NFD")) ? .26 : 0; let i = 0;   // signs that stand over the letters need room above the first line
   lines.forEach((line, row) => {
-    const left = PRINT.w / 2 + (design.dx ?? 0) - wide(line) * size / 2, y = .1 + size * f.cap + row * size * f.lead + (design.dy ?? 0); let before = "";
+    const left = PRINT.w / 2 + (design.dx ?? 0) - wide(line) * size / 2, y = .1 + size * (f.cap + over) + row * size * f.lead + (design.dy ?? 0); let before = "";
     for (const c of letters(line)) { while (i < all.length && all[i] !== c) i++; const w = wide(c) * size, x = left + (wide(before + c) - wide(c)) * size + w / 2; if (c.trim()) out.push({ c, x, y, w, size, row, i }); before += c; i++; }
   });
   return { size, letters: out, lines, face: f };

@@ -7,6 +7,8 @@ const box = (x, y, X, Y) => [[[x, y], [X, y], [X, Y], [x, Y]]], outline = { fron
 const heads = {
   tshirt: { area: { chest: ["front", -6, 5.6, 12, 15], back: ["back", -6, 4.6, 12, 15], sleeve: ["left", -2, 3.6, 4, 4] }, hem: { front: 28, sleeve: 9 }, outline },
   denim: { over: "tshirt", area: { under: ["front", -4, 5.2, 8, 15], back: ["back", -6, 7.6, 12, 12], sleeve: ["left", -2, 8, 4, 6] }, hem: {}, outline: { left: outline.left, right: outline.right } },
+  kurta: { area: { chest: ["front", -5.5, 15.9, 11, 10], sleeve: ["left", -2, 7, 4, 5], border: { hem: 4.5 } }, hem: { front: 28, sleeve: 9 }, outline },
+  nehru: { over: "kurta", area: { under: ["front", -2.6, 15.9, 5.2, 9], back: ["back", -5.5, 6, 11, 13] }, hem: {}, outline: {} },
 };
 const people = [{ id: "a", name: "Raj", size: "L", number: 7 }, { id: "b", name: "Jem/..", size: "M", number: 4 }, { id: "c", name: "Jem/..", number: 4 }];
 const look = { text: "GOA", ink: "#d3190f", face: "iron", cloth: "white", pattern: "booti", place: "all", wear: { a: "denim" } };
@@ -17,6 +19,7 @@ test("which files: a folder for each piece, a file for each place", () => {
   assert.deepEqual(names({ place: "back" }), ["t-shirt/chest.png", "t-shirt/back.png", "denim-jacket/t-shirt-chest.png", "denim-jacket/jacket-back.png"]);
   assert.deepEqual(names({ pattern: "number", place: "back", text: "" }), ["t-shirt/back-jem-4.png", "t-shirt/back-jem-4-2.png", "denim-jacket/jacket-back-raj-7.png"]);
   assert.deepEqual(names({ place: "sleeve" }), ["t-shirt/right-sleeve.png", "t-shirt/left-sleeve.png", "t-shirt/chest.png", "denim-jacket/jacket-right-sleeve.png", "denim-jacket/jacket-left-sleeve.png", "denim-jacket/t-shirt-chest.png"]);
+  assert.deepEqual(names({ place: "sleeve", wear: { a: "nehru", b: "nehru", c: "nehru" } }), ["right-sleeve", "left-sleeve", "chest"].map((n) => "nehru-jacket/kurta-" + n + ".png")); // no sleeves of its own
   assert.deepEqual(names({ pattern: null, text: "" }), []);
 });
 

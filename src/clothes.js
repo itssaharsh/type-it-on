@@ -4,13 +4,14 @@
 import * as THREE from "three";
 
 export const NAMES = ["tshirt", "oversized", "polo", "shirt", "hoodie", "kurta", "denim", "bomber", "nehru"];
-/** name -> { head, geometry }; head.area holds the places for a print: [part, x, y, width, height] in inches of the flat part, y down. */
+/** name -> { head, geometry }; head.area holds the places for a print: [part, x, y, width, height] in inches of the flat part, y down; area.under is what an open jacket shows of the piece below it, head.over.
+ *  head.pegs: where two clothes pegs bite, [x, y, z] left and right in the space of the mesh; head.outline: { part: [polygon, ...] }, the flat panels as [x, y] in inches like area (an open jacket has two fronts). */
 export const kinds = {};
 
 export async function loadClothes(url, names = NAMES) {
   // A piece that does not come is left out; without a T-shirt there is nothing to put on anybody.
   await Promise.all(names.map(async (name) => {
-    const res = await fetch(url + name + ".bin"); if (!res.ok) throw new Error(name + ".bin: " + res.status);
+    if (kinds[name]) return; const res = await fetch(url + name + ".bin"); if (!res.ok) throw new Error(name + ".bin: " + res.status);
     kinds[name] ??= unpack(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   }).map((p, i) => (names[i] === "tshirt" ? p : p.catch((e) => console.warn(e.message)))));
   return kinds;
@@ -54,7 +55,7 @@ attribute vec3 toRight, toFront, turnRight, turnFront; attribute vec2 flatAt, sk
 // Below a jacket (under 1) the T-shirt keeps clear of it, but for the strip that shows, and its short sleeves are away. Long sleeves (under 2) hang outside a waistcoat.
 // Away from us front and back move together, or the front would go through the back.
 vec3 swung() { return position + toRight * swing.x + (swing.y > 0. ? toFront * swing.y : vec3(0., 0., .2 * swing.y * max(0., -4. - position.y))); }
-vec3 tuck(vec3 p) { if (under > 1.5) return p; if (under > .5 && (abs(part - 2.5) < .6 || part > 7.5 && flatAt.y < 15.)) return vec3(0., -8., 0.); p.xz *= 1. - .08 * under * max(abs(part - 4.) < .5 ? 0. : smoothstep(3., 5.5, abs(p.x)), smoothstep(0., -1., p.z)); if (abs(part - 4.) < .5) { p.y -= .4 * under * smoothstep(1., -.8, p.z); p.x *= 1. - .05 * under; } return p; }`],
+vec3 tuck(vec3 p) { if (under > 1.5) { if (abs(part - 5.) < .5) p.xz *= 1. - .08 * smoothstep(0., -1.2, flatAt.y); if (abs(part - 2.5) < .6 || part > 7.5 && abs(flatAt.y - 23.5) < .6) p.x += (p.x < 0. ? -.4 : .4) * smoothstep(3., 10., flatAt.y); return p; } if (under > .5 && (abs(part - 2.5) < .6 || part > 7.5 && flatAt.y < 15.)) return vec3(0., -8., 0.); p.xz *= 1. - .08 * under * max(abs(part - 4.) < .5 ? 0. : smoothstep(3., 5.5, abs(p.x)), smoothstep(0., -1., p.z)); if (abs(part - 4.) < .5) { p.y -= .4 * under * smoothstep(1., -.8, p.z); p.x *= 1. - .05 * under; } return p; }`],
 ["#include <beginnormal_vertex>", "vec3 objectNormal = normalize(normal + turnRight * swing.x + turnFront * max(swing.y, 0.));"],
 ["#include <begin_vertex>", `vec3 transformed = tuck(swung());
 vFlat = flatAt; vPart = part; vSky = sky; vUnit = length(modelViewMatrix[0].xyz); vAt = (flatAt + from[int(min(part, 5.) + .5)]) * scale;`],

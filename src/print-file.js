@@ -3,7 +3,7 @@
 import { PIECES, CLOTHS, plan, inkOn } from "./look.js";
 import { FACES, fontOf, set } from "./type.js";
 import { DESIGNS } from "./designs.js";
-import { piles, saysOn, orderCsv, designName } from "./order.js";
+import { piles, saysOn, orderCsv, designName, nounOf } from "./order.js";
 import { fileBase } from "./order-view.js";
 import { PNG_SIG, be32, concat, crc32, pngChunk, pngWithDpi, utf8 } from "./label.js";
 
@@ -25,27 +25,28 @@ export function printJobs({ look, people, heads, own }) {
     jobs.push({ folder, name: path + ".png", ...job });
   };
   for (const { piece, people: who } of piles(people, look.wear)) {
-    const top = heads[piece] ?? heads.tshirt, over = Boolean(top.over), main = over ? heads[top.over] : top, folder = fileBase(PIECES[piece]), below = over ? "t-shirt-" : "", above = over ? "jacket-" : "", chest = (over && top.area.under) || main.area.chest;
-    const jacket = over && p.only, cutFrom = jacket ? top : main; // the piece that is cut from printed cloth
+    const top = heads[piece] ?? heads.tshirt, over = Boolean(top.over), main = over ? heads[top.over] : top, folder = fileBase(PIECES[piece]), chest = (over && top.area.under) || main.area.chest;
+    // How a file of the jacket and one of the piece below it are named and inked. The sleeves are those of the jacket, if it has any.
+    const under = { head: main, pre: over ? fileBase(PIECES[top.over]) + "-" : "", of: over ? " of the " + nounOf(top.over) : "", ink }, outer = over ? { head: top, pre: "jacket-", of: " of the jacket", ink: JACKET_INK } : under, arms = top.area.sleeve ? outer : under, on = p.only ? arms : under, cut = on.head;
     if (p.repeat || p.border) for (const [part, name] of Object.entries(PARTS)) {
-      const polygons = cutFrom.outline?.[part]; if (!polygons || (p.only && part !== "left" && part !== "right")) continue;
-      const xs = polygons.flat().map((q) => q[0]), ys = polygons.flat().map((q) => q[1]), box = [Math.min(...xs) - ROOM, Math.min(...ys) - ROOM], tall = cutFrom.area.border?.hem ?? 3, hem = part === "front" || part === "back" ? cutFrom.hem.front : cutFrom.hem.sleeve, label = name.replace("-", " ") + (jacket ? " of the jacket" : over ? " of the T-shirt" : "");
+      const polygons = cut.outline?.[part]; if (!polygons || (p.only && part !== "left" && part !== "right")) continue;
+      const xs = polygons.flat().map((q) => q[0]), ys = polygons.flat().map((q) => q[1]), box = [Math.min(...xs) - ROOM, Math.min(...ys) - ROOM], tall = cut.area.border?.hem ?? 3, hem = part === "front" || part === "back" ? cut.hem.front : cut.hem.sleeve, label = name.replace("-", " ") + on.of;
       const words = p.repeat && p.chest === "words" && part === chest[0] ? fit(chest, 1.25) : null;
-      add(folder, (jacket ? above : below) + name, { dpi: CLOTH_DPI, ink: jacket ? JACKET_INK : ink, label, polygons, box, w: Math.max(...xs) + ROOM - box[0], h: Math.max(...ys) + ROOM - box[1], tile: p.repeat, band: p.border && hem ? { tall, hem } : null, words,
+      add(folder, on.pre + name, { dpi: CLOTH_DPI, ink: on.ink, label, polygons, box, w: Math.max(...xs) + ROOM - box[0], h: Math.max(...ys) + ROOM - box[1], tile: p.repeat, band: p.border && hem ? { tall, hem } : null, words,
         about: "The " + label + (p.repeat ? ", whole cloth" + (words ? " with the words on it" : "") : ", only the edge is printed") + "." });
     }
-    const spot = (what, area, name, color, where) => {
+    const spot = (what, area, on, name) => {
       if (!what || !area) return;
       let [x, y, w, h] = fit(area, what === "words" ? 1.25 : 1);
       const pad = what === "words" ? w / 12 : 0; // the signs above a Hindi line reach out of the print area
       x -= pad; y -= pad; w += 2 * pad; h += pad;
-      const rect = [x, y, w, h], about = (what === "words" ? "The words" : designName(look.pattern)) + " for the " + where + ". Top edge " + inches(y) + " in below the top of the shoulder" + ", in the middle.";
-      if (what === "spot" && look.pattern === "number") for (const one of who) add(folder, name + "-" + fileBase(one.name + " " + (one.number ?? ""), "person"), { dpi: SPOT_DPI, ink: color, rect, w, h, pad, what, says: saysOn(look, one), about: "For " + one.name + ". " + about });
-      else add(folder, name, { dpi: SPOT_DPI, ink: color, rect, w, h, pad, what, says: look.text, about });
+      const rect = [x, y, w, h], about = (what === "words" ? "The words" : designName(look.pattern)) + " for the " + name.replace("-", " ") + on.of + ". Top edge " + inches(y) + " in below the top of the shoulder, in the middle.";
+      if (what === "spot" && look.pattern === "number") for (const one of who) add(folder, on.pre + name + "-" + fileBase(one.name + " " + (one.number ?? ""), "person"), { dpi: SPOT_DPI, ink: on.ink, rect, w, h, pad, what, says: saysOn(look, one), about: "For " + one.name + ". " + about });
+      else add(folder, on.pre + name, { dpi: SPOT_DPI, ink: on.ink, rect, w, h, pad, what, says: look.text, about });
     };
-    if (!p.repeat || p.only) spot(p.chest, chest, below + "chest", ink, "chest" + (over ? " of the T-shirt" : ""));
-    spot(p.back, top.area.back, above + "back", over ? JACKET_INK : ink, "back" + (over ? " of the jacket" : ""));
-    spot(p.sleeve, top.area.sleeve, above + PARTS[top.area.sleeve?.[0]], over ? JACKET_INK : ink, "right sleeve" + (over ? " of the jacket" : ""));
+    if (!p.repeat || p.only) spot(p.chest, chest, under, "chest");
+    spot(p.back, top.area.back, outer, "back");
+    spot(p.sleeve, arms.head.area.sleeve, arms, PARTS.left);
   }
   return jobs;
 }
@@ -110,7 +111,8 @@ export function readMe({ look, people, heads, own }, jobs) {
   for (const { piece, people: who, sizes } of piles(people, look.wear)) {
     const folder = fileBase(PIECES[piece]), mine = jobs.filter((j) => j.folder === folder), open = who.length - sizes.reduce((n, [, k]) => n + k, 0);
     lines.push(PIECES[piece].toUpperCase() + ", " + who.length + " in all: " + [...sizes.map(([s, k]) => k + " x " + s), open && open + " x size not known yet"].filter(Boolean).join(", "));
-    if ((heads[piece] ?? heads.tshirt).over) lines.push("Hangs open over a T-shirt. Each needs both.");
+    const { over } = heads[piece] ?? heads.tshirt;
+    if (over) lines.push("Hangs open over a " + nounOf(over) + ". Each needs both.");
     if (!heads[piece]) lines.push("Drawn on the shape of a T-shirt for now.");
     if ((p.repeat || p.border) && !mine.some((j) => j.polygons)) lines.push("The pattern of this piece is not ready yet, so the files for its cloth are missing.");
     for (const j of mine) lines.push("  " + j.name, "    " + inches(j.w) + " x " + inches(j.h) + " in, " + j.dpi + " dpi. " + j.about);
@@ -155,7 +157,7 @@ export async function printFile({ look, people, heads, own, progress = () => {} 
     const at = middle(polygons); if (at) for (const [y, way] of [[at[0], -1], [at[1], 1]]) { c.moveTo(0, y + way * MORE); c.lineTo(0, y + way * (MORE + NOTCH)); } c.stroke();
   }
   for (const [i, job] of jobs.entries()) {
-    // The T-shirt under a jacket has the same back and sleeves as the T-shirt, and the same words fit more than one piece.
+    // A T-shirt under a jacket has the same back and sleeves as the T-shirt, and the same words fit more than one piece.
     const same = JSON.stringify([job.polygons ?? [job.w, job.h], job.words, job.what, job.says, job.ink]); let bytes = made.get(same);
     if (!bytes) {
       const W = Math.round(job.w * job.dpi), H = Math.round(job.h * job.dpi), table = shades(job.ink).map(([r, g, b]) => r | (g << 8) | (b << 16));

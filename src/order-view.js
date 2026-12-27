@@ -1,5 +1,5 @@
 // The last stop, "Who wears what?": a card under everybody's piece on the rope, and the files to order from.
-import { SIZES, piles, isOver, pieceOf, orderCsv } from "./order.js";
+import { SIZES, piles, UNDER, nounOf, pieceOf, orderCsv } from "./order.js";
 import { PIECES, hashOf } from "./look.js";
 import { withAiLabel } from "./label.js";
 
@@ -12,8 +12,8 @@ const list = (all) => (all.length > 1 ? all.slice(0, -1).join(", ") + " and " + 
 export function countLine(people, wear) {
   if (!people.length) return "No names yet. Who is in?";
   const line = list(piles(people, wear).map(({ piece, people: { length: n }, sizes }) => {
-    const name = PIECES[piece].replace(/^(?!T-|Nehru)./, (c) => c.toLowerCase()), s = n === 1 ? "" : "s";
-    return (WORDS[n] ?? n) + " " + name + s + (isOver(piece) ? (n === 1 ? " over a T-shirt" : " over T-shirts") : "") + (sizes.length ? " (" + sizes.map(([z, k]) => (k > 1 ? k + " " : "") + z).join(", ") + ")" : "");
+    const under = UNDER[piece] && nounOf(UNDER[piece]), s = n === 1 ? "" : "s";
+    return (WORDS[n] ?? n) + " " + nounOf(piece) + s + (under ? " over " + (n === 1 ? "a " : "") + under + s : "") + (sizes.length ? " (" + sizes.map(([z, k]) => (k > 1 ? k + " " : "") + z).join(", ") + ")" : "");
   }));
   let ask = people.filter((p) => !SIZES.includes(p.size)).map((p) => p.name);
   if (ask.length > 4) ask = [...ask.slice(0, 3), ask.length - 3 + " more"];

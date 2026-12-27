@@ -10,7 +10,7 @@ import { letterMesh } from "./letters.js";
 const { sqrt, hypot, min, max, abs, sin, cos, PI, round, floor, exp } = Math, ease = (k) => (k = min(1, max(0, k))) * k * (3 - 2 * k);
 // Thrown up under this gravity the cloth is at rest when it reaches the rope after .35 s, and it falls out of sight in as long.
 export const STEP = 1 / 120, G = 68;
-const ROUNDS = 6, SHEAR = .35, BEND = .1, AIR = 5, DRAG = .5, SLACK = 1.07, SNAP = .011, HAUL = .16, BOW = .1;
+const ROUNDS = 4, SHEAR = .35, BEND = .1, AIR = 5, DRAG = .5, SLACK = 1.07, SNAP = .011, HAUL = .16, BOW = .1;
 
 // Two points go to their distance r, each by what it weighs (w) and k of the way. No root: near r, r² / (d² + r²) - ½ is the same step, and the rounds do the rest.
 function link(p, w, a, b, r, k) { const wa = w[a], wb = w[b]; if (!(wa + wb)) return; const A = a * 3, B = b * 3, x = p[B] - p[A], y = p[B + 1] - p[A + 1], z = p[B + 2] - p[A + 2], f = k * (1 - 2 * r * r / (x * x + y * y + z * z + r * r)) / (wa + wb); p[A] += x * f * wa; p[A + 1] += y * f * wa; p[A + 2] += z * f * wa; p[B] -= x * f * wb; p[B + 1] -= y * f * wb; p[B + 2] -= z * f * wb; }
@@ -52,19 +52,21 @@ export class Cloth {
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * nx + i; if (i + 1 < nx && j + 1 < ny) { link(p, w, a, a + nx + 1, diag, SHEAR); link(p, w, a + 1, a + nx, diag, SHEAR); } if (i + 2 < nx) link(p, w, a, a + 2, 2 * dx, BEND); if (j + 2 < ny) link(p, w, a, a + 2 * nx, 2 * dy, BEND); }
     const top = at[1], left = at[0], wide = (at[at.length - 3] - left) / (nx - 1) || 1;
     for (let round = 0; round < ROUNDS; round++) {
-      for (const q of this.pokes) { const i0 = max(0, floor((q.x - q.r - left) / wide) - 3), i1 = min(nx - 1, i0 + floor(2 * q.r / wide) + 7), j0 = max(0, floor((top - q.y - q.r) / dy) - 3), j1 = min(ny - 1, j0 + floor(2 * q.r / dy) + 7); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j * nx + i) * 3, s = 1 - ((p[o] - q.x) ** 2 + (p[o + 1] - q.y) ** 2) / (q.r * q.r); if (s > 0 && w[j * nx + i]) { const z = this.back + q.h * s * s; if (p[o + 2] < z) p[o + 2] += (z - p[o + 2]) * .5; } } }
+      if (!round) for (const q of this.pokes) { const i0 = max(0, floor((q.x - q.r - left) / wide) - 3), i1 = min(nx - 1, i0 + floor(2 * q.r / wide) + 7), j0 = max(0, floor((top - q.y - q.r) / dy) - 3), j1 = min(ny - 1, j0 + floor(2 * q.r / dy) + 7); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j * nx + i) * 3, s = 1 - ((p[o] - q.x) ** 2 + (p[o + 1] - q.y) ** 2) / (q.r * q.r); if (s > 0 && w[j * nx + i]) { const z = this.back + q.h * s * s; if (p[o + 2] < z) p[o + 2] += (z - p[o + 2]) * .8; } } }
       for (let i = 0, o = 2; i < n; i++, o += 3) if (w[i] && p[o] < this.back) p[o] += (this.back - p[o]) * .5;
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * nx + i; if (!w[a]) continue; for (let s = 0; s < 2; s++) { const c = tie[i * 2 + s]; if (c < 0 || (s && c === tie[i * 2])) continue; const o = a * 3, C = c * 3, x = p[o] - p[C], y = p[o + 1] - p[C + 1], z = p[o + 2] - p[C + 2], far = reach[abs(i - c) * ny + j], d = x * x + y * y + z * z; if (d > far * far) { const f = 2 * far * far / (d + far * far); p[o] = p[C] + x * f; p[o + 1] = p[C + 1] + y * f; p[o + 2] = p[C + 2] + z * f; } } }
       for (let i = 0; i < nx; i++) link(p, w, i, nx + i, dy, 1); for (let a = nx * 3, end = (n - nx) * 3; a < end; a += 3) taut(p, a, a + nx * 3, dy * dy);
       for (let i = 0; i + 1 < nx; i++) link(p, w, i, i + 1, dx, 1); for (let j = 1; j < ny; j++) if (round % 2) for (let a = (j * nx + nx - 2) * 3, end = j * nx * 3; a >= end; a -= 3) taut(p, a, a + 3, dx * dx); else for (let a = j * nx * 3, end = a + (nx - 1) * 3; a < end; a += 3) taut(p, a, a + 3, dx * dx);
     }
-    // Air holds the cloth back where it moves broadside on, hardly at all along itself: it falls fast and does not flap.
-    let fast = 0; const kn = 1 - exp(-AIR * h), kt = 1 - DRAG * h;
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const a = j * nx + i, o = a * 3; v[o] = (p[o] - was[o]) / h; v[o + 1] = (p[o + 1] - was[o + 1]) / h; v[o + 2] = (p[o + 2] - was[o + 2]) / h; if (!w[a]) continue;
-      const l = (i ? a - 1 : a) * 3, r = (i + 1 < nx ? a + 1 : a) * 3, u = (j ? a - nx : a) * 3, d = (j + 1 < ny ? a + nx : a) * 3, ax = p[r] - p[l], ay = p[r + 1] - p[l + 1], az = p[r + 2] - p[l + 2], bx = p[d] - p[u], by = p[d + 1] - p[u + 1], bz = p[d + 2] - p[u + 2], nx_ = ay * bz - az * by, ny_ = az * bx - ax * bz, nz_ = ax * by - ay * bx, len = nx_ * nx_ + ny_ * ny_ + nz_ * nz_ || 1;
-      const blow = this.wind ? this.wind * (sin(this.t * 1.3 + i * .21) + sin(this.t * 2.17 - i * .13 + j * .2)) : 0, f = (v[o] * nx_ + v[o + 1] * ny_ + (v[o + 2] - blow) * nz_) / len * kn;
-      v[o] = (v[o] - nx_ * f) * kt; v[o + 1] = (v[o + 1] - ny_ * f) * kt; v[o + 2] = (v[o + 2] - nz_ * f) * kt; fast = max(fast, v[o] * v[o] + v[o + 1] * v[o + 1] + v[o + 2] * v[o + 2]);
+    // What is still more than 2 % too long gives way at its lower end, then at one side: no thread ends a step stretched.
+    const tall = (1.02 * dy) ** 2, long = (1.02 * dx) ** 2, to = this.t / h & 1 ? 3 : -3;
+    for (let a = 0, end = (n - nx) * 3; a < end; a += 3) { const b = a + nx * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = x * x + y * y + z * z; if (d > tall) { const f = sqrt(tall / d); p[b] = p[a] + x * f; p[b + 1] = p[a + 1] + y * f; p[b + 2] = p[a + 2] + z * f; } }
+    for (let j = 0; j < ny; j++) for (let i = 1, a = (j * nx + (to > 0 ? 0 : nx - 1)) * 3; i < nx; i++, a += to) { const b = a + to; if (!w[b / 3]) continue; const x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = x * x + y * y + z * z; if (d > long) { const f = sqrt(long / d); p[b] = p[a] + x * f; p[b + 1] = p[a + 1] + y * f; p[b + 2] = p[a + 2] + z * f; } }
+    // Air holds the cloth back where it moves broadside on, towards us or away, and hardly at all along itself: it falls fast and does not flap.
+    let fast = 0; const kz = exp(-AIR * h), kt = 1 - DRAG * h, blows = this.wind;
+    for (let j = 0, o = 0; j < ny; j++) for (let i = 0; i < nx; i++, o += 3) {
+      const x = (p[o] - was[o]) / h * kt, y = (p[o + 1] - was[o + 1]) / h * kt, blow = blows ? blows * (sin(this.t * 1.3 + i * .21) + sin(this.t * 2.17 - i * .13 + j * .2)) : 0, z = blow + ((p[o + 2] - was[o + 2]) / h - blow) * kz;
+      v[o] = x; v[o + 1] = y; v[o + 2] = z; if (w[j * nx + i]) fast = max(fast, x * x + y * y + z * z);
     }
     this.still = fast < 1e-3 && !this.pokes.length && !this.wind ? this.still + 1 : 0; return this.still < 30;
   }
@@ -177,7 +179,7 @@ export class Curtain {
   /** A bulge from behind at window x: an elbow high up or a knee low down, unless "high" says where between rope (0) and foot (1). */
   poke(x, force = 1, high) {
     if (this.state !== "there") return; const { rnd, size, cloth, top, foot } = this; high ??= rnd() < .6 ? .16 + rnd() * .22 : .58 + rnd() * .22;
-    cloth.pokes.push({ x: (x - this.stage.W / 2) / 100 * this.k, y: top - (top - foot) * high, r: size * (.2 + rnd() * .07), deep: size * .34 * force, age: 0, life: .42 + rnd() * .3, z: -9, k: .5, vx: (rnd() - .5) * size * .8, vy: (rnd() - .3) * size * .8 }); cloth.still = 0; this.say("rustle", cloth.pokes.at(-1).x, force);
+    cloth.pokes.push({ x: (x - this.stage.W / 2) / 100 * this.k, y: top - (top - foot) * high, r: size * (.42 + rnd() * .12), deep: .3 + size * .4 * force, age: 0, life: .42 + rnd() * .3, h: 0, vx: (rnd() - .5) * size * .8, vy: (rnd() - .3) * size * .8 }); cloth.still = 0; this.say("rustle", cloth.pokes.at(-1).x, force);
   }
   /** A letter of the heap, or a peg, flies over the top from behind and drops in front. */
   fling(x) {
@@ -218,7 +220,7 @@ export class Curtain {
       this.hauls = this.hauls.filter((q) => this.t - q.t < HAUL); this.place();
       if (this.state === "up" && !this.drop && !this.hauls.length) { this.state = "there"; this.next = this.t + .05; cloth.wind = this.wait ? .5 : 0; this.say("snap", 0, 1); for (const r of this.covered.splice(0)) r(); if (this.leave) this.release(); }
       if (this.state === "there" && this.t >= this.next) this.happen();
-      for (const q of cloth.pokes) { q.age += h; const k = q.age / q.life, out = k < .3 ? sin(k / .3 * PI / 2) : .5 + .5 * cos((k - .3) / .7 * PI); q.z = this.z - .25 - q.r + (q.deep + .25) * out; q.x += q.vx * h; q.y += q.vy * h; } cloth.pokes = cloth.pokes.filter((q) => q.age < q.life);
+      for (const q of cloth.pokes) { q.age += h; const k = q.age / q.life, out = k < .3 ? sin(k / .3 * PI / 2) : .5 + .5 * cos((k - .3) / .7 * PI); q.h = q.deep * out; q.x += q.vx * h; q.y += q.vy * h; } cloth.pokes = cloth.pokes.filter((q) => q.age < q.life);
       if (u.soak.value < 1) u.soak.value = min(1, u.soak.value + h / .3); for (const m of this.pegs) if (m && m.userData.s < 1) m.userData.s = min(1, m.userData.s + h / .05);
       if (this.sheet.visible) cloth.step();
       if (this.state === "down" && !cloth.holds.includes(true)) {

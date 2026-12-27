@@ -1,5 +1,5 @@
 """Makes the clothes for the browser: bake.py OUT NAME ...  cuts, hangs, trims, shades and packs each piece as OUT/NAME.bin.
-A jacket hangs over the T-shirt, so bake that one first.
+A jacket hangs over another piece (`over`), so bake that one first.
 
 NAME.bin is a gzip of: the length of the JSON (4 bytes), the JSON, then for n points, one after the other:
 place x, y, z (y down, steps of head.step); place with gravity 14 degrees to the right minus place, and 14 degrees towards us minus place (steps of .01);
@@ -12,6 +12,7 @@ import sys
 import time
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
+from scipy.spatial import cKDTree
 import cut
 from cut import PARTS, even, long
 from hang import Cloth, Form, Skin
@@ -20,8 +21,8 @@ from trim import Make, inset, loop, unit
 TILT = np.radians(14)
 
 
-def tshirt(m):
-    rib = [(-.12, .02), (-.1, .07), (.05, .115), (.55, .115), (.68, .07), (.7, .02), (.6, -.02), (-.05, -.03)]
+def tshirt(m, high=.6):
+    rib = [(-.12, .02), (-.1, .07), (.05, .115), (high - .05, .115), (high + .08, .07), (high + .1, .02), (high, -.02), (-.05, -.03)]
     m.band(loop(m.g), rib, True, 'trim', lean=(0, .25, 0))
     for e in ('F.hem', 'B.hem', 'SR.cuff', 'SL.cuff'):
         m.hem(e)
@@ -29,7 +30,7 @@ def tshirt(m):
 
 def stand(m, high, gap=1, lean=(0, 1.6, 0), thick=.05):
     """A stand collar with round corners, open in front."""
-    ids = loop(m.g)[gap:-gap]
+    ids = loop(m.g); ids = ids[gap:len(ids) - gap]
     p = m.frame(ids, smooth=1.5)[0]
     l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
     c = np.minimum(np.minimum(l, l[::-1]), .6)
@@ -71,7 +72,7 @@ def denim(m):
         m.strip(f'S{k}.cuff', 2., .09)
         m.patch([(s * x, y) for x, y in [(4.3, 7.7), (8.5, 7.7), (8.5, 9.3), (6.4, 10.2), (4.3, 9.3)]], f, .1, h=.42, stitch=('twin', .2))
         m.button((s * 6.4, 9.45), f, .27, 'metal', .19)
-        m.button((-s * 1.2, m.g['flat'][m.g['edge'][f'S{k}.cuff'], 1].max() - 1), f'S{k}', .3, 'metal', .17)
+        m.button((1.2, m.g['flat'][m.g['edge'][f'S{k}.cuff'], 1].max() - 1), f'S{k}', .3, 'metal', .17)
         for e in (f + '.hem', f + '.edge', f'S{k}.cuff'):
             m.hem(e, .9, .13)
         # Flat seams: the yoke, and two that run down from the pocket.
@@ -87,6 +88,73 @@ def denim(m):
     m.hem('B.hem', .9, .13)
 
 
+def oversized(m):
+    tshirt(m, .85)
+
+
+def closed(m, y, end, wide, at):
+    """A placket down the front with buttons, below a collar."""
+    m.patch([(-wide, y), (wide, y), (wide, end), (-wide, end)], 'F', .07, h=.45, stitch=('one', .12))
+    for q in at:
+        m.button((0, q), 'F', .19, lift=.13, k=12)
+
+
+def polo(m):
+    m.collar(loop(m.g), stand=.7, fall=2., point=.5, tip=-.3, skin=Skin(m.x, m.g['who'][m.g['tri']]), thick=.04)
+    closed(m, 3.15, 9., .6, (4.7, 7.2))
+    for e in ('F.hem', 'B.hem'):
+        m.hem(e)
+    for e in ('SR.cuff', 'SL.cuff'):
+        m.band(m.g['edge'][e], [(-.05, .02), (0, .08), (.62, .08), (.7, .03), (.62, -.03), (0, -.03)], True, 'trim')
+
+
+def shirt(m):
+    m.collar(loop(m.g), stand=1.05, fall=2.1, point=.9, tip=-.2, skin=Skin(m.x, m.g['who'][m.g['tri']]), thick=.035)
+    closed(m, 3.25, 29.2, .65, (4.6, 8., 11.4, 14.8, 18.2, 21.6, 25.))
+    m.patch([(2.9, 7.4), (6.9, 7.4), (6.9, 11.7), (4.9, 12.4), (2.9, 11.7)], 'F', .06, h=.45, stitch=('one', .1))
+    for k in 'RL':
+        m.strip(f'S{k}.cuff', 2.4, .06)
+        m.button((1.2, m.g['flat'][m.g['edge'][f'S{k}.cuff'], 1].max() - 1.2), f'S{k}', .19, lift=.13, k=12)
+    for e in ('F.hem', 'B.hem', 'SR.cuff', 'SL.cuff'):
+        m.hem(e, .4, .06)
+    m.drawn += [('back', kind, np.array([(-9.4, 4.9), (9.4, 4.9)]) + [0, off]) for kind, off in (('seam', 0), ('one', -.12))]
+    m.drawn += [('back', 'seam', np.array([(x, 5.), (x, 9.5)])) for x in (-.7, .7)]
+
+
+def nehru(m):
+    stand(m, 1.35, 0, thick=.06)
+    for k, s in (('R', 1), ('L', -1)):
+        f = 'F' + k
+        m.patch([(s * x, y) for x, y in [(6., 18.7), (9.6, 18.5), (9.6, 19.4), (6., 19.6)]], f, .09, stitch=('one', .1))
+        for e in (f + '.edge', f + '.hem', f + '.arm', 'B.arm' + k):
+            m.hem(e, .8, .11)
+    m.patch([(5.4, 9.4), (8.7, 9.1), (8.7, 9.9), (5.4, 10.2)], 'FR', .09, stitch=('one', .1))
+    m.hem('B.hem', .8, .11)
+    for y in (4.8, 8.6, 12.4, 16.2, 20.):
+        e = inset(m.g, 'FR.edge', .75)
+        x = np.interp(y, e[::-1, 1], e[::-1, 0])
+        m.button((x, y), 'FR', .29, lift=.13)
+        m.drawn.append(('front', 'one', np.array([(-x - .3, y), (-x + .3, y)])))
+    m.drawn += [('back', 'seam', np.array([(s * 5.4, 9.), (s * 4.4, 26)])) for s in (1, -1)]
+
+
+def bomber(m):
+    ids = loop(m.g)
+    rib = [(-.12, .02), (-.1, .1), (.1, .16), (1.5, .14), (1.68, .08), (1.72, 0), (1.62, -.06), (-.05, -.05)]
+    l = np.linspace(0, 1, len(ids)); c = np.minimum(l, 1 - l) * 40
+    m.band(ids, rib, False, 'trim', lean=(0, 1.3, 0), high=.55 + .45 * np.clip(c, 0, 1))
+    for k, s in (('R', 1), ('L', -1)):
+        f = 'F' + k
+        m.patch([(s * x, y) for x, y in [(6., 13.6), (6.9, 13.3), (9.1, 18.3), (8.2, 18.7)]], f, .1, h=.45, stitch=('one', .1))
+        m.hem(f + '.edge', .8, .1); m.hem(f'RF{k}.a', .4, .1)
+        # The zip: its flat place lies far off, there the page draws teeth.
+        m.band(np.r_[m.g['edge'][f + '.edge'][::-1], m.g['edge'][f'RF{k}.a'][1:]], [(-.02, .06), (.13, .06), (.16, 0), (.13, -.06), (-.02, -.06)], False, 'metal', smooth=.7)
+        m.F[-1] = m.F[-1] + [10, 0]
+    for e in ('RFR.end', 'RFL.end', 'RB.end', 'CR.end', 'CL.end'):
+        m.hem(e, .5, .13)
+    m.patch([(-1.7, 7.), (1.7, 7.), (1.7, 10.6), (-1.7, 10.6)], 'SR', .08, h=.45, stitch=('twin', .16))
+
+
 NECK = {f'{p}.neck{k}': .93 for p in 'FB' for k in 'RL'} | {f'F{k}.neck': .95 for k in 'RL'}
 # bend: how stiff; look: which cloth the page draws; area: places for a print, x, y, width, height in inches of that part ("under": what an open jacket shows of the T-shirt).
 PIECES = {
@@ -98,6 +166,16 @@ PIECES = {
                    area={'chest': ['front', -5.5, 5.4, 11, 9.8], 'back': ['back', -6, 9.6, 12, 12], 'sleeve': ['left', -2, 8, 4, 6]}),
     'denim': dict(trim=denim, bend=.12, stiff={'FR.edge': 5, 'FL.edge': 5, 'FR.hem': 4, 'FL.hem': 4, 'B.hem': 4}, look='denim', over='tshirt', open=.5, stitch=[('hem', 'twin', 1.6), ('hem edge cuff', 'one', .12), ('cuff', 'twin', 1.9), ('edge', 'twin', 1.25)],
                   area={'under': ['front', -2.8, 5.4, 5.6, 9], 'back': ['back', -6, 7.6, 12, 12], 'sleeve': ['left', -2, 8, 4, 6]}),
+    'oversized': dict(trim=oversized, bend=.03, look='jersey', arms=76, stitch=[('hem cuff', 'twin', .8)],
+                      area={'chest': ['front', -6.5, 5.6, 13, 16], 'back': ['back', -6.5, 4.8, 13, 16], 'sleeve': ['left', -2.5, 4, 5, 4.6]}),
+    'polo': dict(trim=polo, bend=.02, look='jersey', arms=76, stitch=[('hem', 'twin', .8)],
+                 area={'chest': ['front', -5.5, 9.8, 11, 10], 'back': ['back', -6, 4.8, 12, 15], 'sleeve': ['left', -2, 3.4, 4, 4]}),
+    'shirt': dict(trim=shirt, bend=.03, look='weave', stitch=[('hem', 'one', .3), ('cuff', 'one', 2.28), ('cuff', 'one', .14)],
+                  area={'chest': ['front', -5.5, 5.4, 11, 12], 'back': ['back', -6, 6, 12, 14], 'sleeve': ['left', -2, 7, 4, 5]}),
+    'nehru': dict(trim=nehru, bend=.1, stiff={'FR.edge': 5, 'FL.edge': 5}, look='weave', over='kurta', open=.1, stitch=[('hem edge arm armR armL', 'one', .22)],
+                  area={'under': ['front', -2.6, 15.9, 5.2, 9], 'back': ['back', -5.5, 6, 11, 13]}),
+    'bomber': dict(trim=bomber, bend=.06, stiff={'FR.edge': 5, 'FL.edge': 5}, look='weave', over='tshirt', open=.5, stitch=[('edge', 'one', .3)],
+                   area={'under': ['front', -2.8, 5.4, 5.6, 9], 'back': ['back', -6, 5.4, 12, 13], 'sleeve': ['left', -2, 8, 4, 6]}),
 }
 
 
@@ -131,11 +209,14 @@ def hang(name, spec, out):
     s = np.abs(c.strain())
     assert np.percentile(s, 95) < .2 and np.isfinite(c.x).all(), f'{name} is torn or stretched'
     x, v, states = c.x, c.v, [calm(c.x)]
+    if under:                                                  # a jacket swings with what it lies on, or that would come through
+        body = np.unique(under[0][1])
+        far, near = cKDTree(under[0][0][body]).query(x, k=12)
+        w = 1 / (far + .3) ** 2; w /= w.sum(1, keepdims=True)
+        return g, states + [x + ((q - under[0][0])[body][near] * w[..., None]).sum(1) for q, _ in under[1:]]
     top = np.clip((-1.5 - x[:, 1:2]) / 4.5, 0, 1); top = top * top * (3 - 2 * top)
-    for i, way in enumerate(((np.sin(TILT), -np.cos(TILT), 0), (0, -np.cos(TILT), np.sin(TILT)))):
+    for way in (np.sin(TILT), -np.cos(TILT), 0), (0, -np.cos(TILT), np.sin(TILT)):
         c.x, c.v = x.copy(), v * 0
-        if under:
-            c.under = Skin(*under[i + 1])
         c.fall(form, .9, gravity=way, drag=5, lean=np.tan(TILT) * .8 * np.array([way[0] > 0, 0, way[2] > 0]))
         states.append(states[0] + (calm(c.x) - states[0]) * top)
     return g, states

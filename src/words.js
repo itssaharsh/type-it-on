@@ -6,9 +6,9 @@ export const inkCanvas = (px) => { const c = document.createElement("canvas"); c
 export const inkTexture = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.anisotropy = 8; return t; };
 const ruler = document.createElement("canvas").getContext("2d");
 export const measure = (s, f) => { ruler.font = fontOf(f, 200); return ruler.measureText(s).width / 200; };
-/** A canvas with only the finished words: for the print file, and for pictures that do not move. */
 /** Bare cloth round the words (blue), so that they stay readable on a printed cloth. */
 function halo(g, face, placed) { const u = g.canvas.width / PRINT.w; g.save(); g.globalCompositeOperation = "destination-over"; g.strokeStyle = g.fillStyle = "#00f"; g.lineJoin = "round"; for (const l of placed) { if (l.a <= 0) continue; g.font = fontOf(l.face ?? face, l.size * u); g.lineWidth = Math.min(.9, .2 + l.size * .16) * u; g.strokeText(l.c, l.x * u, l.y * u); g.fillText(l.c, l.x * u, l.y * u); } g.restore(); }
+/** A canvas with only the finished words: for the print file, and for pictures that do not move. */
 export function sheet(design, px) { const c = inkCanvas(px), laid = set(design, measure); if (laid.letters.length) paint(c.getContext("2d"), laid.face, design.ink, laid.letters.map((l) => ({ ...l, a: 1 }))); return c; }
 
 let ids = 0;

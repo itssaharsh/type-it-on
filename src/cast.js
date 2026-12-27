@@ -1,7 +1,7 @@
 // Who stands where.
 /** The people in sight, from left to right: your own in the middle, at most so many. */
 export function lineUp(people, most = 7) {
-  const seen = people.filter((p) => p.images), mine = seen.filter((p) => !p.sample).slice(-most), rest = seen.filter((p) => p.sample).slice(0, most - mine.length), half = Math.ceil(rest.length / 2); return [...rest.slice(0, half), ...mine, ...rest.slice(half)];
+  const seen = people.filter((p) => p.images || p.coming), mine = seen.filter((p) => !p.sample).slice(-most), rest = seen.filter((p) => p.sample).slice(0, most - mine.length), half = Math.ceil(rest.length / 2); return [...rest.slice(0, half), ...mine, ...rest.slice(half)];
 }
 /** n people between two heights of a window: shoulders at (x, y), torso is shoulder to hip, in CSS px; back: how far behind. */
 export function stands(n, W, top, foot) {

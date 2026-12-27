@@ -3,8 +3,9 @@ import { PIECES, CLOTHS, plan, inkOn } from "./look.js";
 import { DESIGNS } from "./designs.js";
 
 export const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
-const OVER = ["denim", "bomber", "nehru"]; // hang open over a T-shirt, which carries the chest
-export const isOver = (piece) => OVER.includes(piece);
+/** A jacket hangs open over another piece, which carries the chest; as "over" in the heads of public/clothes. */
+export const UNDER = { denim: "tshirt", bomber: "tshirt", nehru: "kurta" };
+export const nounOf = (piece) => PIECES[piece].replace(/^(?!T-|Nehru)./, (c) => c.toLowerCase());
 export const pieceOf = (wear, id) => (Object.hasOwn(PIECES, wear?.[id] ?? "") ? wear[id] : "tshirt");
 
 /** One pile for each different piece, the biggest first: { piece, people, sizes: [["M", 2], ...] }. */
@@ -20,15 +21,15 @@ export const designName = (id) => (id === "own" ? "Own design" : DESIGNS.find((d
 export const saysOn = (look, person) => (look.pattern === "number" ? [person?.name, person?.number].filter(Boolean).join(" ") : "") || look.text;
 
 /** In plain words what is printed where on one person, left and right as they wear it. repeats: false for a design that is one big thing. */
-export function whereOn(look, piece, person, repeats = Boolean(DESIGNS.find((d) => d.id === look.pattern)?.repeat)) {
-  const p = plan(look, { repeats }), [below, top] = isOver(piece) ? [" of the T-shirt", " of the jacket"] : ["", ""];
+export function whereOn(look, piece, person, repeats = look.pattern === "own" || Boolean(DESIGNS.find((d) => d.id === look.pattern)?.repeat)) {
+  const p = plan(look, { repeats }), under = UNDER[piece] && nounOf(UNDER[piece]), [below, top] = under ? [" of the " + under, " of the jacket"] : ["", ""], arms = piece === "nehru" ? below : top; // it has no sleeves
   const what = { spot: designName(look.pattern) + (look.pattern === "number" ? " (" + saysOn(look, person) + ")" : ""), words: "words" };
   return [
-    p.repeat && what.spot + (p.only ? " on both sleeves" + top : " all over" + (below && " the T-shirt")),
+    p.repeat && what.spot + (p.only ? " on both sleeves" + arms : " all over" + (under ? " the " + under : "")),
     p.border && !p.repeat && what.spot + " along the edge" + below,
     p.chest && what[p.chest] + " on the chest" + below,
     p.back && what[p.back] + " on the back" + top,
-    p.sleeve && what[p.sleeve] + " on the right sleeve" + top,
+    p.sleeve && what[p.sleeve] + " on the right sleeve" + arms,
   ].filter(Boolean).join(", ");
 }
 
@@ -44,7 +45,7 @@ export function orderCsv(people, look, repeats) {
   const head = ["Name", "Size", "Piece", "Where the design goes", "Words", "Ink colour", "Cloth colour", "Agreed on"];
   const rows = people.map((p) => {
     const piece = pieceOf(look.wear, p.id);
-    return [p.name, p.size, PIECES[piece] + (isOver(piece) ? " and T-shirt" : ""), whereOn(look, piece, p, repeats), oneLine(look.text), inkOn(look.cloth, look.ink), CLOTHS[look.cloth], p.agreed?.at];
+    return [p.name, p.size, PIECES[piece] + (UNDER[piece] ? " and " + nounOf(UNDER[piece]) : ""), whereOn(look, piece, p, repeats), oneLine(look.text), inkOn(look.cloth, look.ink), CLOTHS[look.cloth], p.agreed?.at];
   });
   return "\u{FEFF}" + [head, ...rows].map((r) => r.map(cell).join(",") + "\r\n").join("");
 }

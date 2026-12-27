@@ -18,9 +18,10 @@ test("where the design goes, in plain words", () => {
   assert.equal(whereOn({ ...look, place: "chest" }, "denim", raj), "Block print on the chest of the T-shirt, words on the back of the jacket");
   assert.equal(whereOn({ ...look, place: "hem", text: "" }, "kurta", raj), "Block print along the edge");
   assert.equal(whereOn({ ...look, place: "sleeve", text: " " }, "hoodie", raj), "Block print on both sleeves");
+  assert.equal(whereOn({ ...look, place: "sleeve" }, "nehru", raj), "Block print on both sleeves of the kurta, words on the chest of the kurta");
   assert.equal(whereOn({ ...look, place: "sleeve", pattern: "crest" }, "bomber", raj), "words on the chest of the T-shirt, Team crest on the right sleeve of the jacket");
   assert.equal(whereOn({ ...look, pattern: "number", place: "back" }, "tshirt", raj), "words on the chest, Jersey number (Raj 7) on the back");
-  assert.equal(whereOn({ ...look, pattern: "own", place: "all" }, "tshirt", raj, true), "Own design all over, words on the chest");
+  assert.equal(whereOn({ ...look, pattern: "own", place: "all" }, "tshirt", raj), "Own design all over, words on the chest");
   assert.equal(whereOn({ ...look, pattern: null, text: "" }, "tshirt", raj), "");
 });
 

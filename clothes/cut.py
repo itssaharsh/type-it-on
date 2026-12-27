@@ -183,16 +183,31 @@ def shell(h, front, back, arm=None, open_=False):
     return g
 
 
+def away(f, neck, hem, edge):
+    """Cuts a front away from the middle, so that it hangs open: hem and edge are control points, down from the side and up to the neck."""
+    f['neck'] = f['neck'][f['neck'][:, 0] > neck]
+    f['hem'] = curve(f['hem'][0], *hem)
+    f['edge'] = curve(hem[-1], *edge, f['neck'][0])
+
+
 def ribbing(g, y, body, wide, high, arm=None, cuff=0., deep=0.):
     """Bands of rib, cut shorter than the edge they are sewn to: round the hem at y, and round the wrists."""
     def band(w, d):
         return {'top': curve((w, 0), (-w, 0)), 'a': curve((-w, 0), (-w, d)), 'end': curve((-w, d), (w, d)), 'b': curve((w, d), (w, 0))}
-    full = body['hem'][0, 0]
+    full, e = body['hem'][[0, -1], 0]
+    split = 'FR' in g.panels
     for n, side in (('F', 1), ('B', -1)):
         put = round_body(body, side)
+        for k, s in (('R', 1), ('L', -1)) if split and side > 0 else ():
+            w, by = e + (full - e) * wide / full, full / wide
+            runs = {'top': curve((w, 0), (e, 0)), 'a': curve((e, 0), (e, high)), 'end': curve((e, high), (w, high)), 'b': curve((w, high), (w, 0))}
+            g.panel('RF' + k, 'trim', {a: b * [s, 1] for a, b in runs.items()}, lambda p, s=s, put=put: put(np.c_[s * (e + (np.abs(p[:, 0]) - e) * by), p[:, 1] + y]), -1)
+            g.sew(f'RF{k}.top=F{k}.hem')
+        if split and side > 0:
+            continue
         g.panel('R' + n, 'trim', band(wide, high), (lambda put: lambda p: put(p * [full / wide, 1] + [0, y]))(put), -side)
         g.sew(f'R{n}.top={n}.hem')
-    g.sew('RF.a=RB.a', 'RF.b=RB.b')
+    g.sew(*(('RFL.b=RB.a', 'RFR.b=RB.b') if split else ('RF.a=RB.a', 'RF.b=RB.b')))
     for k, s in (('R', 1), ('L', -1)) if arm else ():
         end, put = arm['cuff'][0], round_arm(arm, body['sh'][-1], s, ANGLE)
         g.panel('C' + k, 'trim', band(cuff, deep), (lambda put: lambda p: put(p * [end[0] / cuff, 1] + [0, end[1]]))(put), s)
@@ -246,8 +261,40 @@ def hoodie(h=.48):
 def denim(h=.46):
     f = half(3.3, 3.5, (10., 2.1), (11.6, 11.2), (11.4, 23.6), hollow=(9.2, 9.6), waist=-.2)
     b = half(3.3, .8, (10., 2.1), (11.6, 11.2), (11.4, 23.6), hollow=(9.6, 9.8), waist=-.2)
-    # Cut away in front, so that it hangs open.
-    f['neck'] = f['neck'][f['neck'][:, 0] > 2.]
-    f['hem'] = curve(f['hem'][0], (7.5, 24.2), (4.8, 24.8))
-    f['edge'] = curve(f['hem'][-1], f['neck'][0])
+    away(f, 2., [(7.5, 24.2), (4.8, 24.8)], [])
     return shell(h, f, b, sleeve(long(f['arm']), 8.1, 23.6, 5.3), open_=True)
+
+
+def oversized(h=.42):
+    f = half(3.9, 3.6, (11.4, 2.5), (13., 13.), (13., 29), hollow=(10.9, 11.1), curved=.6)
+    b = half(3.9, 1., (11.4, 2.5), (13., 13.), (13., 29), hollow=(11.1, 11.2))
+    return shell(h, f, b, sleeve(long(f['arm']), 9., 9.6, 8.4))
+
+
+def polo(h=.39):
+    f = half(3.3, 3.1, (9.1, 1.7), (10.5, 10.5), (10.5, 27.5), waist=-.35, curved=.6)
+    b = half(3.3, .8, (9.1, 1.7), (10.5, 10.5), (10.5, 27.5), hollow=(8.6, 8.7), waist=-.35)
+    return shell(h, f, b, sleeve(long(f['arm']), 7.4, 8.4, 6.2))
+
+
+def shirt(h=.45):
+    f = half(3.2, 3.2, (9.3, 1.8), (11., 11.), (10.8, 26.5), hollow=(8.5, 8.7), waist=-.4, curved=2.8)
+    b = half(3.2, .8, (9.3, 1.8), (11., 11.), (10.8, 26.5), hollow=(8.9, 9.), waist=-.4, curved=2.8)
+    return shell(h, f, b, sleeve(long(f['arm']), 7.7, 23.4, 4.7))
+
+
+def nehru(h=.44):
+    f = half(3.3, 3.5, (7.7, 1.5), (11.1, 11.6), (11.2, 26.3), hollow=(7.2, 7.6), waist=-.5)
+    b = half(3.3, .8, (7.7, 1.5), (11.1, 11.6), (11.2, 26.3), hollow=(7.5, 7.9), waist=-.5)
+    away(f, 2., [(8.5, 27.2), (6., 27.2)], [(4.2, 27.2), (4.4, 24.), (3.9, 14)])
+    return shell(h, f, b, open_=True)
+
+
+def bomber(h=.46):
+    f = half(3.4, 3.4, (10.3, 2.2), (12.2, 12.), (12., 22.), hollow=(9.7, 10.))
+    b = half(3.4, .8, (10.3, 2.2), (12.2, 12.), (12., 22.), hollow=(10., 10.2))
+    arm = sleeve(long(f['arm']), 8.5, 20.8, 5.9)
+    away(f, 2., [(4.7, 22.)], [])
+    g = shell(h, f, b, arm, open_=True)
+    ribbing(g, 22., f, 10., 2.5, arm, 3.9, 2.4)
+    return g
