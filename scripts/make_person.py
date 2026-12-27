@@ -1,6 +1,6 @@
-"""python scripts/make_person.py raj Raj L denim: reads the measuring try-on people/raj/measured.jpg after scripts/cut.mjs.
-Writes people/raj/clean.jpg (the shirt without its marks) and public/people/raj/person.json. Then cut.mjs once more, for clean.jpg.
-Without a try-on yet, the person stands on the page in their own clothes."""
+"""python scripts/make_person.py raj Raj L denim: writes public/people/raj/person.json, after scripts/cut.mjs.
+For every people/raj/PIECE/measured.jpg, Clothsy's try-on in lib/measure/PIECE.png: people/raj/PIECE/clean.jpg (the piece without its marks; cut.mjs once more for that) and maps.json and parts.png for the page.
+Without one the person stands on the page in their own clothes, with the piece pegged on."""
 import json, os, sys
 
 import cv2
@@ -13,20 +13,21 @@ import fit  # noqa: E402
 who, name, size, wear = sys.argv[1:5]
 src, out = os.path.join(ROOT, 'people', who), os.path.join(ROOT, 'public/people', who)
 person = {'id': who, 'name': name, 'size': size, 'wear': wear, 'sample': True, 'before': 'before.jpg', 'cutBefore': 'cut-before.png', 'landmarks': json.load(open(src + '/look.json'))['landmarks']}
-im = cv2.imread(src + '/measured.jpg')
-if im is None:
-    with open(out + '/person.json', 'w') as f:
-        json.dump(person, f, separators=(',', ':'))
-    sys.exit(print(who, 'in their own clothes'))
-pts, numbers, clean, _ = fit.fit_arrays(im, cv2.imread(out + '/mask.png', cv2.IMREAD_GRAYSCALE))
-with open(src + '/clean.jpg', 'wb') as f:
-    f.write(fit.jpeg(clean))
-person |= {
-    'photo': [im.shape[1], im.shape[0]], 'measured': 'measured.jpg', 'clean': 'clean.jpg', 'mask': 'mask.png', 'cut': 'cut.png', 'cutMeasured': 'cut-measured.png',
-    'map': {'cols': 33, 'rows': 41, 'pts': np.round(pts, 2).tolist()}, 'fit': numbers,
-}
-if os.path.exists(src + '/clothsy.json'):   # Clothsy's own picture of the finished words: the design it got, and how far apart the two sit
-    person['clothsy'] = {'image': 'clothsy.jpg', 'cut': 'cut-clothsy.png', **json.load(open(src + '/clothsy.json'))}
+for piece in fit.GARMENTS:
+    a, b = os.path.join(src, piece), os.path.join(out, piece)
+    if not os.path.exists(a + '/measured.jpg'):
+        continue
+    im = cv2.imread(a + '/measured.jpg')
+    try:
+        maps, parts, numbers, clean = fit.fit_garment(im, cv2.imread(b + '/mask.png', cv2.IMREAD_GRAYSCALE), piece)
+    except fit.FitError as e:                # then the piece stays on its pegs
+        print(who, piece, e.code, e.fit)
+        continue
+    with open(a + '/clean.jpg', 'wb') as f:
+        f.write(fit.jpeg(clean))
+    cv2.imwrite(b + '/parts.png', parts)
+    json.dump({p: {**m, 'pts': np.round(m['pts'], 1).tolist()} for p, m in maps.items()}, open(b + '/maps.json', 'w'), separators=(',', ':'))
+    person.setdefault('worn', {})[piece] = {'landmarks': json.load(open(a + '/look.json'))['landmarks'], 'points': numbers['points'], 'heldOutPx': numbers['heldOutPx']}
+    print(who, piece, numbers)
 with open(out + '/person.json', 'w') as f:
     json.dump(person, f, separators=(',', ':'))
-print(who, numbers)

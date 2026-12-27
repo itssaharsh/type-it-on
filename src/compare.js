@@ -27,4 +27,4 @@ export function apart(ours, theirs, sheet, reach = 24) {
   return { ...d, mm: Math.hypot(d.x, d.y) / inch(ours) * 25.4 };
 }
 /** Photo pixels to one inch of cloth, across the chest. */
-export const inch = (print) => { const [a, b] = [print.where(9, 7), print.where(3, 7)]; return Math.hypot(a[0] - b[0], a[1] - b[1]) / 6; };
+export const inch = (print) => { const [a, b] = [print.where(9, 7), print.where(3, 7)]; return Math.hypot(a[0] - b[0], a[1] - b[1]) / 6 / ((print.words?.[2] ?? 12) / 12); };

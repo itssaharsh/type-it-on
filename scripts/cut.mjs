@@ -1,4 +1,4 @@
-// node scripts/cut.mjs raj [checks]: cuts the person out of the pictures in people/raj with src/vision.js in Chrome. Writes to public/people/raj the cuts (white = person), the shirt mask of the measuring try-on, and the pictures themselves with clean edges, nothing of the place behind the person and the AI label inside. people/raj/look.json keeps where shoulders and hips are.
+// node scripts/cut.mjs raj [checks]: cuts the person out of the pictures in people/raj with src/vision.js in Chrome. Writes to public/people/raj the cuts (white = person), the mask of all clothes in the measuring try-on, and the pictures themselves with clean edges, nothing of the place behind the person and the AI label inside. people/raj/look.json keeps where shoulders and hips are.
 // With a second folder: the cut person on red and on blue at 2x, to look at. Needs public/vision (scripts/get-models.sh).
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, extname, basename } from "node:path";
@@ -27,17 +27,19 @@ try {
     const url = new URL(route.request().url()), file = url.pathname;
     if (url.hostname !== "localhost") return route.abort();
     if (file === "/") return route.fulfill({ contentType: "text/html", body: "<!doctype html>" });
-    const body = file === "/v.js" ? js : readFileSync(file.startsWith("/vision/") ? join("public", file) : join(dir, basename(file)));
+    const body = file === "/v.js" ? js : readFileSync(file.startsWith("/vision/") ? join("public", file) : join(file === "/parts.png" ? to : dir, basename(file)));
     return route.fulfill({ contentType: types[extname(file)] ?? "application/octet-stream", body });
   });
   await page.goto("http://localhost/");
   for (const [photo, out] of [["clean.jpg", "cut.png"], ["before.png", "cut-before.png"], ["clothsy.jpg", "cut-clothsy.png"], ["measured.jpg", "cut-measured.png"]].filter(([f]) => existsSync(join(dir, f)))) {
-    const { mask, shirt, landmarks, w, h, look, ms, only } = await page.evaluate(async ([photo, wantLook]) => {
+    const { mask, clothes, landmarks, w, h, look, ms, only } = await page.evaluate(async ([photo, wantLook, parts]) => {
       const { look, miss, cleanEdge } = await import("/v.js");
       const text = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
       const picture = await createImageBitmap(await (await fetch("/" + photo)).blob()), t = performance.now(), found = await look(picture), { w, h, person } = found, ms = Math.round(performance.now() - t);
       if (miss(found)) throw new Error(photo + ": " + miss(found));
-      const mask = text(person), more = { shirt: text(found.shirt), landmarks: found.landmarks };
+      // Where the piece was found, there is the person, whatever the model thinks of a loud print.
+      if (parts) { const c = new OffscreenCanvas(w, h).getContext("2d"); c.drawImage(await createImageBitmap(await (await fetch("/" + parts)).blob()), 0, 0); c.getImageData(0, 0, w, h).data.forEach((v, i) => { if (i % 4 === 0 && v) person[i / 4] = 255; }); }
+      const mask = text(person), more = { clothes: text(found.clothes), landmarks: found.landmarks };
       const one = new OffscreenCanvas(w, h), x = one.getContext("2d"), both = new OffscreenCanvas(w * 4, h * 2), y = both.getContext("2d");
       x.drawImage(picture, 0, 0);
       const d = x.getImageData(0, 0, w, h);
@@ -49,10 +51,10 @@ try {
       if (!wantLook) return { mask, ...more, w, h, ms, only };
       ["#d3190f", "#1735c4"].forEach((ink, i) => { y.fillStyle = ink; y.fillRect(w * 2 * i, 0, w * 2, h * 2); y.drawImage(one, w * 2 * i, 0, w * 2, h * 2); });
       return { mask, ...more, w, h, ms, only, look: await jpeg(both, 0.9) };
-    }, [photo, !!checks]);
+    }, [photo, !!checks, photo === "clean.jpg" && existsSync(join(to, "parts.png")) && "parts.png"]);
     writeFileSync(join(to, out), greyPng(Buffer.from(mask, "base64"), w, h));
     writeFileSync(join(to, photo.replace(".png", ".jpg")), withAiLabel(Buffer.from(only, "base64"), photo === "before.png" ? { description: "Sample picture made with AI", credit: "Google AI" } : { description: "AI-generated try-on on a sample picture made with AI", credit: "Google AI, Clothsy AI" }));
-    if (photo === "measured.jpg") writeFileSync(join(to, "mask.png"), greyPng(Buffer.from(shirt, "base64"), w, h));
+    if (photo === "measured.jpg") writeFileSync(join(to, "mask.png"), greyPng(Buffer.from(clothes, "base64"), w, h));
     if (photo === (existsSync(join(dir, "measured.jpg")) ? "measured.jpg" : "before.png")) writeFileSync(join(dir, "look.json"), JSON.stringify({ landmarks }));
     if (checks) { mkdirSync(checks, { recursive: true }); writeFileSync(join(checks, out.replace(".png", "-on-red-and-blue.jpg")), Buffer.from(look, "base64")); }
     console.log(join(to, out), ms, "ms");

@@ -85,6 +85,23 @@ export class Pegged extends Garment {
   fall(dt, floor) { this.vy -= 34 * dt; this.group.position.y += this.vy * dt; this.group.position.x += this.vx * dt; this.group.rotation.z -= this.vx * dt * .9; super.step(dt, 0, this.vx * 4); return this.group.position.y > floor; }
 }
 
+/** A piece that Clothsy has put on them: their picture itself wears the design (worn.js). It answers to the same calls as one that hangs. */
+export class OnThem {
+  constructor(name, worn, figure) {
+    const { head } = kinds[name], main = head.over ? kinds[head.over].head : head, chest = (head.over && head.area.under) || main.area.chest; Object.assign(this, { name, worn, figure, on: true, soak: worn.u.soak, drying: 1, yaw: 0, to: 0 });
+    this.words = [chest[0], ...fit(chest, 1.25)]; this.square = fit(chest, 1); worn.words = this.words.slice(1); this.main = { head: main, print: (o) => worn.print(o) }; this.jacket = head.over ? { head, print() {} } : null;
+  }
+  print(...how) { Garment.prototype.print.apply(this, how); this.stale = true; }
+  where(x, y) { return this.figure.where(x, y); }
+  knock() {} turn() {}
+  step(dt) { if (this.drying < 1) { this.soak.value = this.drying = Math.min(1, this.drying + dt / .75); this.stale = true; } return this.drying < 1; }
+  /** The picture is made again only when the words, a colour or the design on it move. */
+  draw(moved) { if (moved || this.stale) this.worn.draw(); this.stale = false; }
+  /** The line runs behind them. */
+  ends() { const { x, y, torso, s, z } = this.figure, at = new THREE.Vector3(x, y + torso * s * .02, z - .25); return [at, at]; }
+  dispose() { this.worn.dispose(); this.figure.dispose(); }
+}
+
 const ropeMap = () => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"); x.fillStyle = "#e9dcc0"; x.fillRect(0, 0, 32, 32); x.strokeStyle = "#a08a62"; x.lineWidth = 5; for (const o of [-32, 0, 32]) { x.beginPath(); x.moveTo(o, 32); x.lineTo(o + 32, 0); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 /** The line everybody stands behind: from peg to peg, slack in between. Behind a garment it is not drawn: nothing runs over a neck. */
 export class Line {

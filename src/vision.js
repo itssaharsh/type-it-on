@@ -138,7 +138,7 @@ function onlyThem(person, body, w, h) {
   for (let i = 0; i < person.length; i++) if (person[i] >= 0.3 && !seen[i]) person[i] = 0;
 }
 
-/** Looks at a picture. person and shirt are masks of its size, 0 to 255, one byte a pixel; null unless there is exactly one person.
+/** Looks at a picture. person, shirt and clothes (trousers too) are masks of its size, 0 to 255, one byte a pixel; null unless there is exactly one person.
  *  landmarks: left shoulder, right shoulder, left hip, right hip (theirs, not ours), in pixels. */
 export async function look(bitmap) {
   const { pose, parts } = await loadVision(), { width: w, height: h } = bitmap, cx = canvas(w, h);
@@ -151,8 +151,8 @@ export async function look(bitmap) {
   const alpha = matte(cx.getImageData(0, 0, w, h).data, person, hair, w, h, Math.max(2, Math.round(list[1].s / 170)));
   // trousers are cloth to the model too: the shirt ends a little below the hips
   const hips = (body[23][1] + body[24][1]) / 2, end = hips + (hips - (body[11][1] + body[12][1]) / 2) * 0.2;
-  const shirt = cloth.map((v, i) => (i / w < end ? Math.min(clamp((v - 0.45) / 0.3), alpha[i]) : 0)), bytes = (m) => Uint8ClampedArray.from(m, (v) => v * 255);
-  return { ...found, w, h, person: bytes(alpha), shirt: bytes(shirt), landmarks: [11, 12, 23, 24].map((i) => body[i].slice(0, 2).map((v) => Math.round(v * 10) / 10)) };
+  const clothes = cloth.map((v, i) => Math.min(clamp((v - 0.45) / 0.3), alpha[i])), shirt = clothes.map((v, i) => (i / w < end ? v : 0)), bytes = (m) => Uint8ClampedArray.from(m, (v) => v * 255);
+  return { ...found, w, h, person: bytes(alpha), shirt: bytes(shirt), clothes: bytes(clothes), landmarks: [11, 12, 23, 24].map((i) => body[i].slice(0, 2).map((v) => Math.round(v * 10) / 10)) };
 }
 
 /** What is wrong with the photo for a try-on, as a sentence for the person in it, or "". Takes what look() gives. */

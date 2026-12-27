@@ -356,6 +356,11 @@ def parts_of(name, photo, mask, there, inks, k):
         for t in np.arange(n) / n * 2 * np.pi:
             near = cv2.warpAffine(want, np.float32([[1, 0, r * k * np.cos(t)], [0, 1, r * k * np.sin(t)]]), mask.shape[::-1], borderMode=cv2.BORDER_REPLICATE)
             far = np.minimum(far, np.linalg.norm((lab - near) * np.float32([.42, 1, 1]), axis=2) + r)
+    # Where the marks are as expected there is the garment, whatever the mask says of a loud print.
+    cloth = (code > 0) & (code < 6)
+    seen = cv2.morphologyEx((cloth & (far < 12)).astype(np.uint8), cv2.MORPH_OPEN, disk(3 * k))
+    mask = mask | cloth & (cv2.morphologyEx(seen, cv2.MORPH_CLOSE, disk(11 * k)) > 0)     # no hole as small as a mark
+    own = cloth & mask
     off = lab - base
     white = (np.hypot(off[..., 1], off[..., 2]) < (6 if jacket else 10)) & (off[..., 0] > np.where(own & (not jacket), -45, -22 if jacket else -32))
     if jacket:                               # it hangs as it likes, so the colour decides everywhere; what is like neither, a button or a seam, goes with what is round it

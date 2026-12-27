@@ -75,8 +75,8 @@ export class Worn {
   }
   get texture() { return this.target.texture; }
   draw() { const { gl } = this, was = gl.getRenderTarget(); gl.setRenderTarget(this.target); gl.render(this.scene, this.camera); gl.setRenderTarget(was); }
-  /** Where a point of the print area on the chest (inches from its top left) lies in the photo, in pixels. */
-  where(x, y) { return through(this.maps.front, this.head.area.chest[1] + x, this.head.area.chest[2] + y); }
+  /** Where a point of the words (of their 12 x 15) lies in the photo, in pixels; words is their place on the front, in inches. */
+  where(x, y) { const [l, t, w, h] = this.words ?? [...this.head.area.chest.slice(1, 3), 12, 15]; return through(this.maps.front, l + x / 12 * w, t + y / 15 * h); }
   dispose() { this.target.dispose(); for (const k of ["photo", "cut", "folds", "parts", "seen"]) this.u[k].value.dispose(); this.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
 }
 

@@ -11,7 +11,7 @@ sys.path[:0] = [os.path.join(ROOT, 'lib'), os.path.join(ROOT, 'scripts')]
 import fit      # noqa: E402
 import measure  # noqa: E402
 
-WHO = {'tshirt': 'raj', 'kurta': 'harsh', 'hoodie': 'joey', 'denim': 'jem'}
+WHO = {'tshirt': 'jem', 'kurta': 'joey', 'hoodie': 'harsh', 'denim': 'raj'}
 POSE = {'tshirt': ([.5, .3], 6), 'kurta': ([-.4, .4], -7), 'hoodie': ([.4, .2], 8), 'denim': ([-.3, .3], -5)}
 S = 4                                        # drawn so much larger than the photo
 
@@ -37,7 +37,7 @@ def dressed(raw, marks, name, seed=0, noise=2.5, quality=90, blur=0.):
     """-> photo, mask as a segmenter gives it, part and flat inches of each pixel."""
     who = WHO[name]
     inch, x, y = place(who)
-    photo = cv2.imread(os.path.join(ROOT, 'public/people', who, 'before.jpg'))
+    photo = cv2.imread(os.path.join(ROOT, 'people', who, 'before.png'))
     body = cv2.imread(os.path.join(ROOT, 'public/people', who, 'cut-before.png'), 0) > 127
     blank, code, flat = measure.raw(os.path.join(raw, name))
     with np.load(os.path.join(marks, name + '-marks.npz')) as z:

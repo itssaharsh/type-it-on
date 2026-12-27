@@ -24,7 +24,7 @@ export class Figure {
     Object.assign(this, { x: 0, y: 0, s: 1, rz: 0, squash: 0, lift: 0, to: { x: 0, y: 0, s: 1, rz: 0, squash: 0, lift: 0 }, z: -.35, still: false });
   }
   /** Stands so that the shoulders are at (x, y) in world units and shoulder to hip measures torso units. */
-  place({ x, y, torso, z = -.35, rz = 0, floor }, now = false) { Object.assign(this.to, { x, y, s: torso / this.torso, rz }); this.z = z; if (floor !== undefined) this.cutAt(y, torso / this.torso, floor); if (now) Object.assign(this, { x, y, s: this.to.s, rz }); this.pose(0); }
+  place(at, now = false) { const { x, y, torso, z = -.35, rz = 0, floor } = this.at = at; Object.assign(this.to, { x, y, s: torso / this.torso, rz }); this.z = z; if (floor !== undefined) this.cutAt(y, torso / this.torso, floor); if (now) Object.assign(this, { x, y, s: this.to.s, rz }); this.pose(0); }
   /** Nothing of a person is seen below the shelf they stand on. */
   cutAt(y, s, floor) { const { w, h } = this.print, row = Math.min(h, this.shoulder + (y - floor) / s), { position: p, uv } = this.group.children[0].geometry.attributes; for (const i of [2, 3]) { p.setY(i, h / 2 - row); uv.setY(i, row / h); } p.needsUpdate = uv.needsUpdate = true; }
   /** Falls from above; resolves when it lands. */
@@ -40,5 +40,6 @@ export class Figure {
     const dx = (this.print.w / 2 - this.middle) * s * wide, dy = (this.print.h / 2 - this.shoulder) * s * high, base = this.y - foot, up = foot * high; const px = dx, py = up - dy, c = Math.cos(g.rotation.z), n = Math.sin(g.rotation.z); g.position.set(this.x + px * c - py * n, base + this.lift + px * n + py * c, this.z); }
   /** A place in the print area (inches) in the world, with the size of one inch there, how much wider than tall it is, and the turn of the cloth. */
   where(x, y, z = .06) { const { print, group: g } = this, a = print.where(x, y), b = print.where(x, Math.max(0, y - 1)), c = print.where(x, Math.min(15, y + 1)), P = ([u, v]) => { const m = (u - print.w / 2) * g.scale.x, n = (print.h / 2 - v) * g.scale.y, k = Math.cos(g.rotation.z), q = Math.sin(g.rotation.z); return [g.position.x + m * k - n * q, g.position.y + m * q + n * k]; }, [px, py] = P(a), [bx, by] = P(b), [cx, cy] = P(c); const inch = Math.hypot(cx - bx, cy - by) / (Math.min(15, y + 1) - Math.max(0, y - 1)), l = Math.max(0, x - .5), r = Math.min(12, x + .5), [lx, ly] = P(print.where(l, y)), [rx, ry] = P(print.where(r, y)); return { x: px, y: py, z: this.z + z, inch, wide: Math.hypot(rx - lx, ry - ly) / (r - l) / inch, rz: Math.atan2(cx - bx, by - cy) }; }
+  dispose() { this.group.removeFromParent(); for (const m of this.group.children) { m.geometry.dispose(); m.material.dispose(); } }
   set inOwn(v) { this.material.uniforms.inOwn.value = v && this.own ? 1 : 0; } get inOwn() { return this.material.uniforms.inOwn.value === 1; }
 }
