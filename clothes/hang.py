@@ -32,9 +32,9 @@ class Form:
 
     def pose(s, down):
         """Upper arm so many degrees down; the forearm a little more, and forward."""
-        a, b = np.radians(down), np.radians(down + 4 * (down - 42) / 34)
-        up, fore = np.array([np.cos(a), -np.sin(a), 0]), np.array([np.cos(b), -np.sin(b), .3 * (down - 42) / 34])
-        j = np.array([6.9, -3.7, 0])
+        a, b = np.radians(down), np.radians(down + 8 * (down - 42) / 38)
+        up, fore = np.array([np.cos(a), -np.sin(a), 0]), np.array([np.cos(b), -np.sin(b), .25 * (down - 42) / 38])
+        j = np.array([7.1, -3.7, 0])
         s.bones = [(j, j + up * 11, 2.15, 1.75), (j + up * 11, j + up * 11 + fore * 11.5, 1.75, 1.15)] if s.arms else []
 
     def out(s, p):

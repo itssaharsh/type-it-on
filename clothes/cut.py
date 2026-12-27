@@ -218,15 +218,25 @@ def hoodie(h=.48):
     g = shell(h, f, b, arm)
     ribbing(g, 24.3, f, 9.8, 2.5, arm, 3.9, 2.6)
     # The hood: two halves, x from its opening to the back, sewn over the crown and to the neck. Of double cloth, like a collar.
-    nf, nb = long(f['neck']), long(b['neck'])
+    nf, nb, tall = long(f['neck']), long(b['neck']), 12.4
     base = curve((0, 0), (nf, .5), (nf + nb, -.6))
     k = np.searchsorted(base[:, 0], nf)
-    q = {'nf': base[:k + 1], 'nb': base[k:], 'crown': curve(base[-1], (nf + nb + 2.2, -6), (nf + nb + .3, -12.8), (4., -11.9), (0, -11.5)), 'face': curve((0, -11.5), (.5, -5), (0, 0))}
+    q = {'nf': base[:k + 1], 'nb': base[k:], 'crown': curve(base[-1], (nf + nb + 2.2, -6), (nf + nb + .3, -tall - 1.3), (4., -tall - .4), (0, -tall)), 'face': curve((0, -tall), (0, 0))}
+    # It starts as it will lie, a bag on the back with the opening on top. Seen from the front corner of the neck: r goes round the neck, a from the seam (0) to the rim (1).
+    polar = lambda p: (np.hypot(*p.T), np.clip(np.arctan2(-p[:, 1], p[:, 0]) / np.pi * 2, 0, 1))
+    far, turn = polar(q['crown'])
+    t = np.linspace(0, 1, 90)
+    ring = lambda wide, z0, z1, y: even(np.c_[wide * np.sin(np.pi * t), np.interp(t, [0, .25, .5, .75, 1], y), (z0 + z1) / 2 + (z0 - z1) / 2 * np.cos(np.pi * t)], 89)
+    seam, rim = ring(3.5, 3.3, -2.8, [-3.2, -1.5, 0, 0, -.2]), ring(3.35, 3.4, -3.7, [-3.1, -1., 1., 1.8, 2.1])
+    way = np.array([(.2, .2, 1), (.7, .1, .5), (.75, -.1, -.55), (.5, -.7, -.7), (0, -1, -.3)])
     for n, s in (('R', 1), ('L', -1)):
         def place(p, s=s):
-            u, v = np.clip(p[:, 0] / (nf + nb), 0, 1.2), np.maximum(-p[:, 1], 0)
-            a = np.pi * (u + (1 - np.minimum(u, 1)) * .3 * np.minimum(1, v / 6))                        # the opening stands apart above the neck
-            return np.c_[s * 4.6 * np.maximum(np.sin(a), 0) * np.sqrt(np.clip(1.02 - (v / 12) ** 5, .002, 1)), .3 - 3.4 * (1 - np.minimum(u, 1)) ** 2 + v * (.42 + .3 * u), 3. * np.cos(a) - v * .68]
+            r, a = polar(p)
+            r = np.clip(r / np.interp(a, turn, far), 0, 1)
+            at = lambda line: np.stack([np.interp(r, np.linspace(0, 1, len(line)), c) for c in line.T], 1)
+            m, e, d = at(seam), at(rim), at(way)
+            deep = np.maximum(0, r * long(q['crown']) - np.linalg.norm(e - m, axis=1)) * .47
+            return (m + (e - m) * a[:, None] + d / np.linalg.norm(d, axis=1, keepdims=True) * (deep * np.sin(np.pi * a))[:, None]) * [s, 1, 1]
         g.panel('H' + n, 'collar', q, place, -s)
         g.sew(f'H{n}.nf=F.neck{n}', f'H{n}.nb=B.neck{n}')
     g.sew('HR.crown=HL.crown')

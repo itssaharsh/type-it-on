@@ -87,7 +87,7 @@ def denim(m):
 NECK = {f'{p}.neck{k}': .93 for p in 'FB' for k in 'RL'} | {f'F{k}.neck': .95 for k in 'RL'}
 # bend: how stiff; look: which cloth the page draws; area: places for a print, x, y, width, height in inches of that part ("under": what an open jacket shows of the T-shirt).
 PIECES = {
-    'tshirt': dict(trim=tshirt, bend=.015, look='jersey', stitch=[('hem cuff', 'twin', .8)],
+    'tshirt': dict(trim=tshirt, bend=.015, look='jersey', arms=76, stitch=[('hem cuff', 'twin', .8)],
                    area={'chest': ['front', -6, 5.6, 12, 15], 'back': ['back', -6, 4.6, 12, 15], 'sleeve': ['left', -2, 3.6, 4, 4]}),
     'kurta': dict(trim=kurta, bend=.03, look='weave', stitch=[('hem cuff slitR slitL', 'one', .7)],
                   area={'chest': ['front', -5.5, 15.9, 11, 10], 'back': ['back', -6, 5, 12, 14], 'sleeve': ['left', -2, 7, 4, 5], 'border': {'hem': 4.5, 'cuff': 2.6}}),
@@ -106,11 +106,9 @@ def hang(name, spec, out):
     c = Cloth(g, bend=spec['bend'], tight={k: NECK[k] for k in e}, stiff=spec.get('stiff', {}))
     form = Form(.1 if under else 0)
     hood = np.zeros((c.n, 1), np.float32)
-    for q, s in (('HR', 1), ('HL', -1)) if name == 'hoodie' else ():           # the opening of the hood is held apart, its bag drawn down on the back
-        i = g['panel'] == g['names'].index(q)
-        (x, y), up = g['flat'][i].T, lambda q: np.clip(q, 0, 1)
-        c.pull[g['who'][i]] = np.c_[s * .6 * up(-y / 5) * up(1.3 - x / 8), -1.5 * up(-y / 6) * up(x / 8), -.4 * up(-y / 6)]
-        hood[g['who'][i]] = .6
+    for q in ('HR', 'HL') if name == 'hoodie' else ():                         # the rim of the hood stays on its curve, the rest falls
+        hood[g['who'][g['panel'] == g['names'].index(q)]] = .6
+        c.hold[g['who'][g['edge'][q + '.face'][:-4]]] = 0
 
     def calm(x):                                               # thick fleece has no small creases
         for _ in range(5 if hood.any() else 0):
@@ -122,7 +120,7 @@ def hang(name, spec, out):
         c.hold[g['who'][np.concatenate([g['edge'][k] for k in e])]] = 0
         k = np.isin(g['panel'], [g['names'].index(p) for p in ('FR', 'FL')])
         c.pull[g['who'][k], 0] = np.sign(g['flat'][k, 0]) * np.clip(1 - (np.abs(g['flat'][k, 0]) - 2) / 8, 0, 1) * .5
-    c.fall(form, .9, arms=(42, 76))
+    c.fall(form, .9, arms=(42, spec.get('arms', 80)))
     c.fall(form, 1.2, drag=4)
     s = np.abs(c.strain())
     assert np.percentile(s, 95) < .2 and np.isfinite(c.x).all(), f'{name} is torn or stretched'
