@@ -159,23 +159,23 @@ NECK = {f'{p}.neck{k}': .93 for p in 'FB' for k in 'RL'} | {f'F{k}.neck': .95 fo
 # bend: how stiff; look: which cloth the page draws; area: places for a print, x, y, width, height in inches of that part ("under": what an open jacket shows of the T-shirt).
 PIECES = {
     'tshirt': dict(trim=tshirt, bend=.015, look='jersey', arms=76, stitch=[('hem cuff', 'twin', .8)],
-                   area={'chest': ['front', -5.25, 4.6, 10.9, 13.62], 'back': ['back', -5.7, 4.1, 11.2, 14.0], 'sleeve': ['left', -2, 3.6, 4, 4]}),
+                   area={'chest': ['front', -5.46, 4.39, 11.32, 14.15], 'back': ['back', -5.92, 3.88, 11.63, 14.54], 'sleeve': ['left', -2, 3.6, 4, 4]}),
     'kurta': dict(trim=kurta, bend=.03, look='weave', stitch=[('hem cuff slitR slitL', 'one', .7)],
-                  area={'chest': ['front', -5.3, 4.5, 10, 12.5], 'back': ['back', -5.4, 4.1, 11.2, 14.0], 'sleeve': ['left', -2, 7, 4, 5], 'border': {'hem': 4.5, 'cuff': 2.6}}),
+                  area={'chest': ['front', -5.49, 4.31, 10.38, 12.98], 'back': ['back', -5.62, 3.88, 11.63, 14.54], 'sleeve': ['left', -2, 7, 4, 5], 'border': {'hem': 4.5, 'cuff': 2.6}}),
     'hoodie': dict(trim=hoodie, bend=.05, stiff={'HR': 8, 'HL': 8, 'HR.face': 12, 'HL.face': 12}, pegs=.7, look='fleece', stitch=[('face', 'one', .95), ('hem', 'twin', .15)],
-                   area={'chest': ['front', -3.8, 6.1, 8, 10.0], 'back': ['back', -5.4, 8.1, 11.4, 14.25], 'sleeve': ['left', -2, 8, 4, 6]}),
+                   area={'chest': ['front', -3.96, 5.95, 8.31, 10.39], 'back': ['back', -5.62, 7.88, 11.84, 14.8], 'sleeve': ['left', -2, 8, 4, 6]}),
     'denim': dict(trim=denim, bend=.12, stiff={'FR.edge': 5, 'FL.edge': 5, 'FR.hem': 4, 'FL.hem': 4, 'B.hem': 4}, look='denim', over='tshirt', open=.5, stitch=[('hem', 'twin', 1.6), ('hem edge cuff', 'one', .12), ('cuff', 'twin', 1.9), ('edge', 'twin', 1.25)],
-                  area={'under': ['front', -4.8, 4.6, 9.6, 12.0], 'back': ['back', -5.7, 3.9, 11.4, 14.25], 'sleeve': ['left', -2, 8, 4, 6]}),
+                  area={'under': ['front', -4.99, 4.42, 9.97, 12.46], 'back': ['back', -5.92, 3.68, 11.84, 14.8], 'sleeve': ['left', -2, 8, 4, 6]}),
     'oversized': dict(trim=oversized, bend=.03, look='jersey', arms=76, stitch=[('hem cuff', 'twin', .8)],
-                      area={'chest': ['front', -4.5, 5.7, 9.2, 11.5], 'back': ['back', -5.2, 4.7, 10.4, 13.0], 'sleeve': ['left', -2.5, 4, 5, 4.6]}),
+                      area={'chest': ['front', -4.68, 5.52, 9.55, 11.94], 'back': ['back', -5.4, 4.5, 10.8, 13.5], 'sleeve': ['left', -2.5, 4, 5, 4.6]}),
     'polo': dict(trim=polo, bend=.02, look='jersey', arms=76, stitch=[('hem', 'twin', .8)],
-                 area={'chest': ['front', -4.9, 5.5, 10, 12.5], 'back': ['back', -5.8, 3.9, 11.6, 14.5], 'sleeve': ['left', -2, 3.4, 4, 4]}),
+                 area={'chest': ['front', -5.09, 5.31, 10.38, 12.98], 'back': ['back', -6.03, 3.68, 12.05, 15.06], 'sleeve': ['left', -2, 3.4, 4, 4]}),
     'shirt': dict(trim=shirt, bend=.03, look='weave', stitch=[('hem', 'one', .3), ('cuff', 'one', 2.28), ('cuff', 'one', .14)],
-                  area={'chest': ['front', -4.0, 4.5, 8.4, 10.5], 'back': ['back', -5.0, 5.1, 10.4, 13.0], 'sleeve': ['left', -2, 7, 4, 5]}),
+                  area={'chest': ['front', -4.16, 4.34, 8.72, 10.9], 'back': ['back', -5.2, 4.9, 10.8, 13.5], 'sleeve': ['left', -2, 7, 4, 5]}),
     'nehru': dict(trim=nehru, bend=.1, stiff={'FR.edge': 5, 'FL.edge': 5}, look='weave', over='kurta', open=.1, stitch=[('hem edge arm armR armL', 'one', .22)],
-                  area={'under': ['front', -4.5, 4.9, 9, 11.25], 'back': ['back', -5.6, 4.3, 11.6, 14.5]}),
+                  area={'under': ['front', -4.67, 4.73, 9.35, 11.69], 'back': ['back', -5.83, 4.08, 12.05, 15.06]}),
     'bomber': dict(trim=bomber, bend=.06, stiff={'FR.edge': 5, 'FL.edge': 5}, look='weave', over='tshirt', open=.5, stitch=[('edge', 'one', .3)],
-                   area={'under': ['front', -4.6, 5, 9.8, 12.25], 'back': ['back', -4.8, 5.1, 9.8, 12.25], 'sleeve': ['left', -2, 8, 4, 6]}),
+                   area={'under': ['front', -4.79, 4.81, 10.18, 12.72], 'back': ['back', -4.99, 4.91, 10.18, 12.72], 'sleeve': ['left', -2, 8, 4, 6]}),
 }
 
 

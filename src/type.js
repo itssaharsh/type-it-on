@@ -1,7 +1,7 @@
 // The words on the shirt: set once in inches, then painted into one canvas that every shirt prints from.
-export const PRINT = { w: 12, h: 15, rim: .6 };             // the print area, inches; the rim is for the bare cloth round the letters
+export const PRINT = { w: 12, h: 15, rim: .8 };             // the print area, inches; the rim is for the bare cloth round the letters
 export const LIMIT = { chars: 48, lines: 8 };
-const WIDE = PRINT.w - 2 * PRINT.rim, HIGH = PRINT.h - 2 * PRINT.rim, READ = 2.05;   // letters smaller than READ are hard to read on a phone: before that a long word breaks
+const WIDE = PRINT.w - 2 * PRINT.rim, HIGH = PRINT.h - 2 * PRINT.rim, READ = 1.97;   // letters smaller than READ are hard to read on a phone: before that a long word breaks
 /** The bare cloth behind a letter, so that it is read on any print: those of a line run into one calm patch with round corners. c: { x, y, w, size } in inches, u pixels each. */
 export function patch(ctx, f, l, u) { const r = PRINT.rim * .92, strange = foreign(l.c), top = l.y - l.size * (strange ? .95 : f.cap), x = (l.x - l.w / 2) * u, y = top * u, w = l.w * u, h = (l.y + (strange ? l.size * .22 : 0) - top) * u; ctx.lineJoin = "round"; ctx.lineWidth = 2 * r * u; ctx.strokeRect(x, y, w, h); ctx.fillRect(x, y, w, h); }
 export const INKS = { tomato: "#d3190f", blue: "#1735c4", green: "#0d6b45", plum: "#8a1456", black: "#1b1b20" };

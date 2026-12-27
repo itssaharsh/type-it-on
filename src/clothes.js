@@ -51,7 +51,7 @@ function details({ ext, lines, look }, wide) {
 }
 
 const VERTEX = [["#include <common>", `#include <common>
-attribute vec3 toRight, toFront, turnRight, turnFront; attribute vec2 flatAt, sky; attribute float part; uniform vec2 swing; uniform float under; uniform vec2 from[6], scale; varying vec2 vFlat, vAt, vSky; varying float vPart, vUnit;
+attribute vec3 toRight, toFront, turnRight, turnFront; attribute vec2 flatAt, sky; attribute float part; uniform vec2 swing; uniform float under; uniform vec2 from[6], scale; centroid varying vec2 vFlat, vAt, vSky; centroid varying float vPart; varying float vUnit;
 // Below a jacket (under 1) the T-shirt keeps clear of it, but for the strip that shows, and its short sleeves are away. Long sleeves (under 2) hang outside a waistcoat.
 // Away from us front and back move together, or the front would go through the back.
 vec3 swung() { return position + toRight * swing.x + (swing.y > 0. ? toFront * swing.y : vec3(0., 0., .2 * swing.y * max(0., -4. - position.y))); }
@@ -63,7 +63,7 @@ vFlat = flatAt; vPart = part; vSky = sky; vUnit = length(modelViewMatrix[0].xyz)
 ["#include <shadowmap_vertex>", "if (dot(transformedNormal, mvPosition.xyz) > 0.) transformedNormal = -transformedNormal;\n#include <shadowmap_vertex>"]];
 
 const FRAGMENT = [["#include <common>", `#include <common>
-varying vec2 vFlat, vAt, vSky; varying float vPart, vUnit; uniform vec3 cloth, ink, thread, knob; uniform float soak, borderWet; uniform vec4 wets; uniform vec4 on; uniform vec2 repeatSize, borderSize, hems; uniform vec4 chestAt, backAt, sleeveAt; uniform float sleevePart, borderOn, only; uniform sampler2D repeatMap, chestMap, backMap, sleeveMap, borderMap, details, repeatWas, borderWas; uniform vec3 was; uniform vec4 wasSize;
+centroid varying vec2 vFlat, vAt, vSky; centroid varying float vPart; varying float vUnit; uniform vec3 cloth, ink, thread, knob; uniform float soak, borderWet; uniform vec4 wets; uniform vec4 on; uniform vec2 repeatSize, borderSize, hems; uniform vec4 chestAt, backAt, sleeveAt; uniform float sleevePart, borderOn, only; uniform sampler2D repeatMap, chestMap, backMap, sleeveMap, borderMap, details, repeatWas, borderWas; uniform vec3 was; uniform vec4 wasSize;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
 // The print comes in from the middle of each motif, as wet dye runs along the threads. c: -1 to 1 across the motif.
