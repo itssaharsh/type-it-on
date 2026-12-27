@@ -216,10 +216,10 @@ function cost() { const x = stage.gl.getContext(), draw = () => { stage.render()
 let lastT = 0, heavy = 0, late = 0;
 function loop(t) {
   requestAnimationFrame(loop); const took = lastT && t - lastT; lastT = t; if (document.hidden) return;
+  // A slow machine gets fewer pixels rather than fewer frames; before the drawing, for a new size empties the picture.
+  heavy = Math.max(0, heavy + (took > (stage.gl.getPixelRatio() > 1 ? 22 : 40) && took < 2000 ? 1 : -1)); if (heavy > 30 && stage.gl.getPixelRatio() > .7) { heavy = 0; sharpest = stage.gl.getPixelRatio() * .75; stage.gl.setPixelRatio(sharpest); }
   // One long frame is stretched; where every frame is long, time goes on as on the wall and the steps in between are not drawn.
   late = took > 50 ? late + 1 : 0; let left = Math.min(late > 1 ? 1 : .05, took / 1000); for (stage.blind = true; left > .05; left -= .05) tick(.05); stage.blind = false; tick(left);
-  // A slow machine gets fewer pixels rather than fewer frames.
-  heavy = Math.max(0, heavy + (took > (stage.gl.getPixelRatio() > 1 ? 22 : 40) && took < 2000 ? 1 : -1)); if (heavy > 30 && stage.gl.getPixelRatio() > .7) { heavy = 0; sharpest = stage.gl.getPixelRatio() * .75; stage.gl.setPixelRatio(sharpest); }
 }
 // ?speed shows in a corner how many pictures a second this machine makes, and how sharp they are.
 if (q.has("speed")) { const o = make("output", { style: "position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;background:#000;color:#fff;font:600 14px monospace" }); document.body.append(o); let n = 0, worst = 0, was = 0, from = performance.now(); (function count(t) { n++; if (was) worst = Math.max(worst, t - was); was = t; if (t - from > 1000) { o.textContent = Math.round(n * 1000 / (t - from)) + " a second, longest " + Math.round(worst) + " ms, " + W + " x " + H + " at " + stage.gl.getPixelRatio().toFixed(2); n = worst = 0; from = t; } requestAnimationFrame(count); })(from); }
