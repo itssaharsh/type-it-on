@@ -1,41 +1,28 @@
-// Stop 5, "Who wears what?": names, sizes and the files to order from.
-import { SIZES, tally, orderCsv, shareHash } from "./order.js";
-import { pngWithDpi, withAiLabel } from "./label.js";
+// The last stop, "Who wears what?": a card under everybody's piece on the rope, and the files to order from.
+import { SIZES, piles, isOver, pieceOf, orderCsv } from "./order.js";
+import { PIECES, hashOf } from "./look.js";
+import { withAiLabel } from "./label.js";
 
 export const parseNames = (text) =>
   String(text).split(/[\n\r,;\t]+/).map((s) => [...s.replace(/^\s*(?:\d+[.)]|[-*•])\s+/, "").replace(/\s+/g, " ").trim()].slice(0, 60).join("")).filter(Boolean);
 
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const list = (all) => (all.length > 1 ? all.slice(0, -1).join(", ") + " and " + all.at(-1) : all[0]);
 
-export function countLine(people) {
+export function countLine(people, wear) {
   if (!people.length) return "No names yet. Who is in?";
-  const { counts, missing } = tally(people);
-  const sizes = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([s, n]) => n + " " + s).join(", ");
-  const n = people.length;
-  let line = (sizes ? sizes + ". " : "") + (WORDS[n] ?? n) + (n === 1 ? " shirt." : " shirts.");
-  if (missing.length) {
-    let who = missing.map((p) => p.name);
-    if (who.length > 4) who = [...who.slice(0, 3), who.length - 3 + " more"];
-    line += " Ask " + (who.length > 1 ? who.slice(0, -1).join(", ") + " and " + who.at(-1) : who[0]) + " for a size.";
-  }
-  return line;
+  const line = list(piles(people, wear).map(({ piece, people: { length: n }, sizes }) => {
+    const name = PIECES[piece].replace(/^(?!T-|Nehru)./, (c) => c.toLowerCase()), s = n === 1 ? "" : "s";
+    return (WORDS[n] ?? n) + " " + name + s + (isOver(piece) ? (n === 1 ? " over a T-shirt" : " over T-shirts") : "") + (sizes.length ? " (" + sizes.map(([z, k]) => (k > 1 ? k + " " : "") + z).join(", ") + ")" : "");
+  }));
+  let ask = people.filter((p) => !SIZES.includes(p.size)).map((p) => p.name);
+  if (ask.length > 4) ask = [...ask.slice(0, 3), ask.length - 3 + " more"];
+  return line[0].toUpperCase() + line.slice(1) + "." + (ask.length ? " Ask " + list(ask) + " for a size." : "");
 }
 
 export function fileBase(group, text) {
   const clean = (s) => [...String(s ?? "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")].slice(0, 40).join("").replace(/^-+|-+$/g, "");
-  return clean(group) || clean(text) || "our-shirts";
-}
-
-/** How many pixels wide the painted part of RGBA data is. */
-export function inkSpan(rgba, w) {
-  let lo = w, hi = -1;
-  for (let i = 3; i < rgba.length; i += 4) {
-    if (rgba[i] < 24) continue;
-    const x = ((i - 3) / 4) % w;
-    if (x < lo) lo = x;
-    if (x > hi) hi = x;
-  }
-  return hi < 0 ? 0 : hi - lo + 1;
+  return clean(group) || clean(text) || "our-clothes";
 }
 
 const make = (tag, props = {}, ...kids) => {
@@ -44,123 +31,115 @@ const make = (tag, props = {}, ...kids) => {
   return node;
 };
 
-const bytesOf = (canvas, type, quality) => new Promise((done, fail) =>
-  canvas.toBlob((b) => (b ? b.arrayBuffer().then((a) => done(new Uint8Array(a)), fail) : fail(new Error("no image"))), type, quality));
-
 function save(data, type, name) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   make("a", { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// Decoration only: the letters of the words, lying in a heap at the foot of the field.
-function heap(node, text) {
-  const chars = [...(text.toUpperCase().replace(/[^\p{L}\p{N}?&]/gu, "") || "TYPEITON")];
-  node.replaceChildren(...Array.from({ length: 54 }, (_, i) => {
-    const r = (k) => (Math.sin(i * k) * 43758.5453) % 1; // the same heap on every visit
-    const s = make("span", { textContent: chars[i % chars.length] });
-    s.style.cssText = `left:${((i % 27) / 26) * 100 + r(3.1) * 3}%;bottom:${(i < 27 ? 34 : -22) + r(7.7) * 18}px;rotate:${Math.round(r(12.9) * 55)}deg`;
-    return s;
-  }));
-}
-
 let views = 0;
 
-export function orderView(el, { people, design, group = "", onPeople, onGroup, printCanvas, picture }) {
+/** people: [{ id, name, size, number }]; look: the state of look.js. onPeople(list), onWear(id, piece), onGroup(name) tell of changes.
+ *  files(progress): the print file as a Blob, progress(done, all); picture(): { canvas, tryOn }, tryOn when somebody in it was dressed by Clothsy. */
+export function orderView(el, { people, look, group = "", onPeople, onWear, onGroup, files, picture }) {
   const uid = "order" + ++views;
-  let list = people, look = design, name = group, measured = {}, heaped;
   const rows = new Map(), removed = [];
 
   const title = make("h2", { id: uid, textContent: "Who wears what?" });
   const groupBox = make("input", { type: "text", maxLength: 60, placeholder: "name your group", autocomplete: "off" });
   const ul = make("ul", { className: "ov-people" });
   const addBox = make("input", { type: "text", id: uid + "-add", autocomplete: "off", enterKeyHint: "next", placeholder: "Add a name" });
-  const addForm = make("form", { className: "ov-label" },
+  const addForm = make("form", { className: "ov-add label" },
     make("label", { htmlFor: addBox.id, className: "ov-hidden", textContent: "Add a name, or paste a list" }), addBox,
     make("button", { textContent: "Add" }));
   const undoText = make("span"), undo = make("button", { type: "button", textContent: "Undo" });
   const undoBar = make("p", { className: "ov-undo", hidden: true }, undoText, undo);
   const said = make("p", { className: "ov-hidden", role: "status" });
   const count = make("p", { className: "ov-count", role: "status" });
+  const note = make("p", { className: "ov-note", role: "status" });
 
-  const button = (textContent, what, work, busy) => {
+  const button = (textContent, work, busy) => {
     const b = make("button", { type: "button", textContent });
-    b.dataset.what = what;
     b.onclick = async () => {
       if (b.ariaDisabled === "true" || b.ariaBusy === "true") return;
-      note.textContent = "";
       b.ariaBusy = "true";
-      if (busy) b.textContent = busy;
+      note.textContent = busy ?? "";
       try {
         if (busy) await new Promise((r) => setTimeout(r, 50)); // lets the waiting words show first
-        await work();
-      } catch {
+        note.textContent = (await work((done, all) => {
+          b.style.setProperty("--done", done / all);
+          b.textContent = done + " of " + all;
+        })) ?? "";
+      } catch (e) {
+        console.error(e);
         note.textContent = textContent + " did not work. Try again.";
       }
       b.ariaBusy = null;
       b.textContent = textContent;
+      b.style.removeProperty("--done");
     };
     return b;
   };
-  const note = make("p", { className: "ov-note", role: "status" });
-  const base = () => fileBase(name, look.text);
+  const base = () => fileBase(group, look.text);
 
-  const csv = button("Order list", "Names, sizes and colour, as a table", () => {
-    const key = JSON.stringify(look);
-    if (measured.key !== key) {
-      const c = printCanvas(600);
-      measured = { key, widthIn: (inkSpan(c.getContext("2d").getImageData(0, 0, c.width, c.height).data, c.width) / c.width) * 12 };
+  const csv = button("Order list", () => save(orderCsv(people, look), "text/csv;charset=utf-8", base() + "-order.csv"));
+  const print = button("Print file", async (progress) => save(await files(progress), "application/zip", base() + "-print.zip"), "Making the print file.");
+  const photo = button("Picture for the group chat", async () => {
+    const { canvas, tryOn } = await picture(), sample = people.some((p) => p.sample);
+    let jpeg = await new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("no image"))), "image/jpeg", 0.92));
+    // Only what an AI made is called that: clothes pegged on somebody's own photo are not.
+    if (tryOn || sample) {
+      const description = [tryOn && "AI-generated try-on, made with Clothsy.", sample && "Sample pictures made with AI.", look.text.trim() && "The clothes say: " + look.text].filter(Boolean).join(" ");
+      jpeg = withAiLabel(new Uint8Array(await jpeg.arrayBuffer()), { description, credit: [sample && "Google AI", tryOn && "Clothsy AI"].filter(Boolean).join(", ") });
     }
-    save(orderCsv(list, { ...look, widthIn: measured.widthIn }), "text/csv;charset=utf-8", base() + "-order.csv");
-  });
-  const print = button("Print file", "12 × 15 inches, 300 dpi", async () => {
-    save(pngWithDpi(await bytesOf(printCanvas(3600), "image/png"), 300), "image/png", base() + "-print-12x15in.png");
-  }, "Making the print file");
-  const photo = button("Picture for the group chat", list.some((p) => p.map) ? "Everybody in the shirt" : "Everybody and the shirt", async () => {
-    const description = (list.some((p) => p.map) ? "AI-generated try-on, made with Clothsy. The shirts say: " : "Sample pictures made with AI. The shirts will say: ") + look.text;
-    save(withAiLabel(await bytesOf(await picture(), "image/jpeg", 0.92), { description, credit: [list.some((p) => p.sample) && "Google AI", list.some((p) => p.map) && "Clothsy AI"].filter(Boolean).join(", ") || undefined }), "image/jpeg", base() + "-picture.jpg");
-  }, "Taking the picture");
-  const linkBox = make("input", { type: "text", readOnly: true, hidden: true, ariaLabel: "Link to these shirts", className: "ov-link" });
-  const link = button("Copy the link", "Words, colour and group name, never people", async () => {
-    const url = location.origin + location.pathname + shareHash(look, name);
+    save(jpeg, "image/jpeg", base() + "-picture.jpg");
+  }, "Taking the picture.");
+  const linkBox = make("input", { type: "text", readOnly: true, hidden: true, ariaLabel: "Link to this design", className: "ov-link" });
+  const link = button("Copy the link", async () => {
+    const url = location.origin + location.pathname + hashOf(look, people.map((p) => p.id), group), less = look.pattern === "own" ? " Your own picture stays here." : "";
+    linkBox.hidden = true;
     try {
       await navigator.clipboard.writeText(url);
-      linkBox.hidden = true;
-      note.textContent = "Copied.";
+      return "Copied. The link has the design, never the names." + less;
     } catch {
       linkBox.hidden = false;
       linkBox.value = url;
       linkBox.select();
-      note.textContent = "Copy it from the box.";
+      return "Copy it from the box." + less;
     }
   });
+  csv.className = "ov-main";
 
-  const pile = make("div", { className: "ov-heap", ariaHidden: "true" });
   el.classList.add("order");
   el.setAttribute("aria-labelledby", uid);
   el.replaceChildren(
-    make("header", {}, title, make("label", { className: "ov-group" }, make("span", { textContent: "Shirts for" }), groupBox)),
-    make("div", { className: "ov-list" }, ul, undoBar, addForm, said),
-    make("div", { className: "ov-sum" }, count,
+    make("header", {}, title, make("label", { className: "ov-group" }, make("span", { textContent: "For" }), groupBox)),
+    ul,
+    make("div", { className: "ov-foot" }, count, undoBar, addForm, said,
       make("div", { className: "ov-files" }, csv, print, photo, link),
-      note, linkBox,
-      make("p", { className: "ov-small", textContent: "Take the first two to any print shop." })),
-    pile);
+      note, linkBox));
 
   const change = (next) => {
-    list = next;
+    people = next;
     render();
-    onPeople?.(list);
+    onPeople?.(people);
   };
-  const patch = (id, part) => change(list.map((p) => (p.id === id ? { ...p, ...part } : p)));
-  const find = (id) => list.find((p) => p.id === id);
+  const patch = (id, part) => change(people.map((p) => (p.id === id ? { ...p, ...part } : p)));
+  const find = (id) => people.find((p) => p.id === id);
 
   function row(id) {
-    const box = make("input", { type: "text", className: "ov-name", maxLength: 60, autocomplete: "off" });
+    const box = make("input", { type: "text", className: "ov-name", maxLength: 60, autocomplete: "off", spellcheck: false });
     box.onchange = () => {
       const [first] = parseNames(box.value.replaceAll(",", " "));
       if (first) patch(id, { name: first });
       else box.value = find(id).name;
+    };
+    box.onkeydown = (e) => { if (e.key === "Enter") box.blur(); };
+    const piece = make("select", { className: "ov-piece" }, ...Object.entries(PIECES).map(([value, textContent]) => make("option", { value, textContent })));
+    piece.onchange = () => {
+      look = { ...look, wear: { ...look.wear, [id]: piece.value } };
+      render();
+      onWear?.(id, piece.value);
     };
     const legend = make("legend", { className: "ov-hidden" });
     const sizes = make("fieldset", { className: "ov-sizes" }, legend);
@@ -169,20 +148,21 @@ export function orderView(el, { people, design, group = "", onPeople, onGroup, p
       radio.onchange = () => patch(id, { size: s });
       sizes.append(make("label", {}, radio, make("span", { textContent: s })));
     }
-    const out = make("button", { type: "button", className: "ov-remove", textContent: "Remove" });
+    const out = make("button", { type: "button", className: "ov-remove" });
+    out.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
     out.onclick = () => {
-      const at = list.findIndex((p) => p.id === id);
-      removed.push({ person: list[at], at });
-      change(list.filter((p) => p.id !== id));
+      const at = people.findIndex((p) => p.id === id);
+      removed.push({ person: people[at], at });
+      change(people.filter((p) => p.id !== id));
       undo.focus();
     };
-    const li = make("li", {}, box, out, sizes);
-    return { li, box, legend, sizes, out };
+    const card = make("div", { className: "ov-card label" }, box, out, piece, sizes);
+    return { li: make("li", {}, card), card, box, piece, legend, sizes, out };
   }
 
   undo.onclick = () => {
     const { person, at } = removed.pop();
-    if (!find(person.id)) change(list.toSpliced(at, 0, person));
+    if (!find(person.id)) change(people.toSpliced(at, 0, person));
     else render();
     rows.get(person.id).box.focus();
   };
@@ -191,7 +171,7 @@ export function orderView(el, { people, design, group = "", onPeople, onGroup, p
     const names = parseNames(text);
     if (!names.length) return;
     addBox.value = "";
-    change([...list, ...names.map((n) => ({ id: "p" + Math.random().toString(36).slice(2, 10), name: n, size: "" }))]);
+    change([...people, ...names.map((n) => ({ id: "p" + Math.random().toString(36).slice(2, 10), name: n, size: "" }))]);
     said.textContent = names.length === 1 ? "Added " + names[0] + "." : "Added " + names.length + " names.";
     addForm.scrollIntoView({ block: "nearest" });
   }
@@ -206,41 +186,47 @@ export function orderView(el, { people, design, group = "", onPeople, onGroup, p
     add(addBox.value.slice(0, addBox.selectionStart) + text + addBox.value.slice(addBox.selectionEnd));
   };
   groupBox.onchange = () => {
-    name = groupBox.value.trim();
-    onGroup?.(name);
+    group = groupBox.value.trim();
+    onGroup?.(group);
   };
 
   function render() {
-    el.style.setProperty("--ink", look.ink);
-    if (document.activeElement !== groupBox) groupBox.value = name;
+    if (document.activeElement !== groupBox) groupBox.value = group;
+    const n = Math.min(7, people.length); // cards beside each other; where the window is narrower, two rows
+    ul.style.setProperty("--n", n);
+    ul.style.setProperty("--rows", n > 5 ? Math.ceil(n / 2) : n);
     for (const [id, r] of rows) if (!find(id)) (r.li.remove(), rows.delete(id));
-    list.forEach((p, i) => {
+    people.forEach((p, i) => {
       let r = rows.get(p.id);
       if (!r) rows.set(p.id, (r = row(p.id)));
       if (ul.children[i] !== r.li) ul.insertBefore(r.li, ul.children[i] ?? null); // moving a focused row would drop focus
       if (document.activeElement !== r.box) r.box.value = p.name;
       r.box.ariaLabel = "Name " + (i + 1);
+      r.piece.ariaLabel = "What " + p.name + " wears";
+      r.piece.value = pieceOf(look.wear, p.id);
       r.legend.textContent = "Size for " + p.name;
-      r.out.ariaLabel = "Remove " + p.name;
+      r.out.ariaLabel = r.out.title = "Remove " + p.name;
       for (const radio of r.sizes.querySelectorAll("input")) radio.checked = radio.value === p.size;
     });
     const last = removed.at(-1);
     undoBar.hidden = !last;
     if (last) undoText.textContent = "Removed " + last.person.name + ".";
-    const line = countLine(list);
+    const line = countLine(people, look.wear);
     if (count.textContent !== line) count.textContent = line;
-    csv.ariaDisabled = String(!list.length);
-    print.ariaDisabled = String(!look.text.trim());
-    if (heaped !== look.text) heap(pile, (heaped = look.text));
+    csv.ariaDisabled = String(!people.length);
+    print.ariaDisabled = String(!people.length || !(look.text.trim() || look.pattern));
   }
   render();
 
   return {
     update(next) {
-      list = next.people ?? list;
-      look = next.design ?? look;
-      name = next.group ?? name;
+      people = next.people ?? people;
+      look = next.look ?? look;
+      group = next.group ?? group;
       render();
     },
+    /** The top middle of every card that has a piece hanging above it, in px of the section. */
+    spots: () => people.map((p) => ({ id: p.id, ...rows.get(p.id) })).filter((r) => getComputedStyle(r.li).getPropertyValue("--hung") === "1")
+      .map(({ id, card }) => ({ id, x: card.offsetLeft + card.offsetWidth / 2, y: card.offsetTop })),
   };
 }

@@ -1,16 +1,38 @@
-// The order list and the share link. No dependencies: browser and node.
-export const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
+// The order in plain data: who has what, and the list for the shop. Browser and node.
+import { PIECES, CLOTHS, plan, inkOn } from "./look.js";
+import { DESIGNS } from "./designs.js";
 
-export function tally(people) {
-  const counts = {};
-  for (const s of SIZES) {
-    const n = people.filter((p) => p.size === s).length;
-    if (n) counts[s] = n;
-  }
-  return { counts, missing: people.filter((p) => !SIZES.includes(p.size)) };
+export const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
+const OVER = ["denim", "bomber", "nehru"]; // hang open over a T-shirt, which carries the chest
+export const isOver = (piece) => OVER.includes(piece);
+export const pieceOf = (wear, id) => (Object.hasOwn(PIECES, wear?.[id] ?? "") ? wear[id] : "tshirt");
+
+/** One pile for each different piece, the biggest first: { piece, people, sizes: [["M", 2], ...] }. */
+export function piles(people, wear) {
+  return Object.keys(PIECES).map((piece) => {
+    const who = people.filter((p) => pieceOf(wear, p.id) === piece);
+    return { piece, people: who, sizes: SIZES.map((s) => [s, who.filter((p) => p.size === s).length]).filter(([, n]) => n) };
+  }).filter((p) => p.people.length).sort((a, b) => b.people.length - a.people.length);
 }
 
-const words = (text) => String(text).replace(/\r\n?|\n|\u{2028}|\u{2029}/gu, " / ");
+export const designName = (id) => (id === "own" ? "Own picture" : DESIGNS.find((d) => d.id === id)?.name);
+/** What a design with words in it says: a number carries the person, the others what was typed. */
+export const saysOn = (look, person) => (look.pattern === "number" ? [person?.name, person?.number].filter(Boolean).join(" ") : "") || look.text;
+
+/** In plain words what is printed where on one person. repeats: false for a design that is one big thing. */
+export function whereOn(look, piece, person, repeats = Boolean(DESIGNS.find((d) => d.id === look.pattern)?.repeat)) {
+  const p = plan(look, { repeats }), [below, top] = isOver(piece) ? [" of the T-shirt", " of the jacket"] : ["", ""];
+  const what = { spot: designName(look.pattern) + (look.pattern === "number" ? " (" + saysOn(look, person) + ")" : ""), words: "words" };
+  return [
+    p.repeat && what.spot + " all over" + (below && " the T-shirt"),
+    p.border && !p.repeat && what.spot + " along the edge" + below,
+    p.chest && what[p.chest] + " on the chest" + below,
+    p.back && what[p.back] + " on the back" + top,
+    p.sleeve && what[p.sleeve] + " on the left sleeve" + top,
+  ].filter(Boolean).join(", ");
+}
+
+const oneLine = (text) => String(text).replace(/\r\n?|\n|\u{2028}|\u{2029}/gu, " / ");
 
 function cell(value) {
   let s = String(value ?? "");
@@ -18,33 +40,11 @@ function cell(value) {
   return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
-// design.widthIn: the printed width of the words in inches, measured by whoever draws them.
-export function orderCsv(people, design) {
-  const head = ["Name", "Size", "Words on the shirt", "Ink colour", "Print width (in)", "Agreed on"];
-  const width = Number.isFinite(design.widthIn) ? design.widthIn.toFixed(1) : "";
-  const rows = people.map((p) => [p.name, p.size, words(design.text), design.ink, width, p.agreed?.at]);
+export function orderCsv(people, look, repeats) {
+  const head = ["Name", "Size", "Piece", "Where the design goes", "Words", "Ink colour", "Cloth colour", "Agreed on"];
+  const rows = people.map((p) => {
+    const piece = pieceOf(look.wear, p.id);
+    return [p.name, p.size, PIECES[piece] + (isOver(piece) ? " and T-shirt" : ""), whereOn(look, piece, p, repeats), oneLine(look.text), inkOn(look.cloth, look.ink), CLOTHS[look.cloth], p.agreed?.at];
+  });
   return "\u{FEFF}" + [head, ...rows].map((r) => r.map(cell).join(",") + "\r\n").join("");
-}
-
-const within = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
-
-function valid({ text, ink, face, scale, dx, dy }, group) {
-  return [...text].length <= 120 && text.split("\n").length <= 6 && /^#[0-9a-f]{6}$/i.test(ink) &&
-    /^[a-z0-9-]{1,40}$/.test(face) && within(scale, 0.5, 1.6) && within(dx, -4, 4) && within(dy, -4, 4) &&
-    [...group].length <= 60;
-}
-
-// Only these fields are picked, so no person can end up in the link.
-export function shareHash(design, group = "") {
-  const { text, ink, face, scale, dx, dy } = design;
-  const round = (n) => String(Math.round(n * 1000) / 1000);
-  return "#" + new URLSearchParams({ t: text, i: ink.slice(1), f: face, s: round(scale), x: round(dx), y: round(dy), g: group });
-}
-
-export function readHash(hash) {
-  const q = new URLSearchParams(String(hash).replace(/^#/, ""));
-  if (["t", "i", "f", "s", "x", "y", "g"].some((k) => !q.has(k))) return null;
-  const num = (k) => (q.get(k).trim() ? Number(q.get(k)) : NaN);
-  const design = { text: q.get("t"), ink: "#" + q.get("i"), face: q.get("f"), scale: num("s"), dx: num("x"), dy: num("y") };
-  return valid(design, q.get("g")) ? { design, group: q.get("g") } : null;
 }
