@@ -29,7 +29,7 @@ export class Garment {
     this.name = name; this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); this.swing = new THREE.Vector2(); this.soak = { value: 1 }; this.phase = phase; this.a = this.b = 0; this.yaw = this.to = 0; this.hold = 1; this.drying = 1;
     const make = (n, o) => { const p = new Piece(n, { ink, knob: BUTTON, soak: this.soak, swing: { value: this.swing }, ...o }); this.body.add(p); return p; }, over = kinds[name].head.over;
     this.main = make(over ?? name, { cloth, under: Boolean(over) }); this.jacket = over ? make(name, { cloth: JACKET[name] ?? JACKET.denim, ink: CREAM }) : null; this.top = this.jacket ?? this.main; this.head = this.top.head;
-    const at = this.head.pegs ?? [[-6.1, -.9, 1.1], [6.1, -.9, 1.1]]; this.pegs = at.map(([x, y, z]) => { const p = peg(); p.position.set(x, y, z); p.rotation.set(-.25, Math.sign(x) * .25, Math.sign(x) * -.2); this.body.add(p); return p; });
+    const at = this.head.pegs ?? [[-6.1, -.9, 1.1], [6.1, -.9, 1.1]]; this.pegs = at.map(([x, y, z]) => { const p = peg(); p.position.set(x, y - .3, z + .9); p.rotation.set(-.25, Math.sign(x) * .25, Math.sign(x) * -.2); this.body.add(p); return p; });
     const chest = (over && this.head.area.under) || this.main.head.area.chest; this.words = [chest[0], ...fit(chest, 1.25)]; this.square = fit(chest, 1); this.depth = Math.max(...[this.main, this.jacket].filter(Boolean).map((p) => -p.geometry.boundingBox.min.z));
   }
   /** look: the state; words: the living words; who: { name, number } for the back. */

@@ -145,7 +145,7 @@ class Cloth:
                 l = np.sqrt((d * d).sum(1, keepdims=True)) + 1e-6
                 d *= .5 * (l - r) / l
                 p[a] += d; p[b] -= d
-            if iron and k % 5 == 0:
+            if np.any(iron) and k % 5 == 0:
                 p += iron * (s.mean @ p - p)
             if k % 7 == 0:
                 close = s.apart(p)

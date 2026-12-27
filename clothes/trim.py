@@ -26,6 +26,13 @@ def inset(g, edge, off):
     return q + d * off * np.sign(((mid - q) * d).sum())
 
 
+def loop(g):
+    """Round the neck from the middle of the front by the right."""
+    split = 'FR.neck' in g['edge']
+    a, d, b, c = [g['edge'][q] for q in (('FR.neck', 'FL.neck') if split else ('F.neckR', 'F.neckL')) + ('B.neckR', 'B.neckL')]
+    return np.r_[a, b[::-1][1:], c[::-1][1:], (d[::-1] if split else d)[1:]]
+
+
 class Make:
     """A piece in one state of hanging. The same calls in another state give the same points in the same order."""
     def __init__(s, g, x):
@@ -65,7 +72,8 @@ class Make:
                 np.add.at(near, w[s.g['tri'][:, a]], s.x[w[s.g['tri'][:, b]]]); np.add.at(num, w[s.g['tri'][:, a]], 1)
         p, n, o = s.x[i], s.n[i], s.x[i] - near[i] / num[i][:, None]
         if smooth:
-            p, n, o = [gaussian_filter1d(q, smooth, axis=0, mode='wrap' if closed else 'nearest') for q in (p, n, o)]
+            pad = lambda q: q if closed else np.r_[2 * q[0] - q[6:0:-1], q, 2 * q[-1] - q[-2:-8:-1]]      # so that the ends stay where they are
+            p, n, o = [gaussian_filter1d(pad(q), smooth, axis=0, mode='wrap')[0 if closed else 6:][:len(q)] for q in (p, n, o)]
         t = unit(np.roll(p, -1, 0) - np.roll(p, 1, 0)) if closed else unit(np.gradient(p, axis=0))
         n = unit(n - (n * t).sum(1, keepdims=True) * t)
         o = o - (o * t).sum(1, keepdims=True) * t
@@ -80,21 +88,16 @@ class Make:
         s.grid(np.stack([p, p + o * thick * .5 - n * thick * .5, p - n * thick]), np.stack([f] * 3), PARTS[s.g['part'][ids[0]]], n=np.stack([n, unit(o + .3 * n), -n]))
         s.grid(np.stack([p - n * thick, p - n * thick * 1.2 - o * deep * k[:, None]]), np.stack([f] * 2), 'inside', n=np.stack([-n, -n]))
 
-    def loop(s, front='F.neckR F.neckL', back='B.neckR B.neckL'):
-        """Round the neck from the middle of the front by the right."""
-        (a, d), (b, c) = [[s.g['edge'][q] for q in e.split()] for e in (front, back)]
-        d = d[::-1] if front.endswith('FL.neck') else d
-        return np.r_[a, b[::-1][1:], c[::-1][1:], d[1:]]
-
-    def band(s, ids, profile, closed, part, lean=(0, 0, 0), smooth=1.5, high=None):
-        """A thick band along an edge. profile: a ring of (off the cloth, out of the cloth); lean: pulls the way off the cloth towards a direction."""
+    def band(s, ids, profile, closed, part, lean=(0, 0, 0), smooth=1.5, high=None, ends=0.):
+        """A thick band along an edge. profile: a ring of (off the cloth, out of the cloth); lean: pulls the way off the cloth towards a direction; ends: over so many inches it grows from nothing."""
         p, t, n, o = s.frame(ids[:-1] if closed else ids, closed, smooth)
         if closed:                                             # the seam of the band is a double row
             p, t, n, o = [np.r_[q, q[:1]] for q in (p, t, n, o)]
         o = unit(o + np.array(lean)); n = unit(np.cross(t, o)) * np.sign((np.cross(t, o) * n).sum(1, keepdims=True))
         h = np.ones(len(p)) if high is None else high
-        rows = np.stack([p + o * (a * h if a > 0 else 0 * h + a)[:, None] + n * b for a, b in profile])
         l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+        k = np.clip(np.minimum(l, l[-1] - l) / ends, .05, 1)[:, None] if ends else 1
+        rows = np.stack([p + (o * (a * h if a > 0 else 0 * h + a)[:, None] + n * b) * k for a, b in profile])
         l *= round(l[-1] * 7) / 7 / l[-1] if closed else 1     # whole ribs, 7 an inch
         flat = np.stack([np.c_[l, np.full(len(p), -a)] for a, _ in profile])
         c = rows.mean(0)

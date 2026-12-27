@@ -218,17 +218,17 @@ def hoodie(h=.48):
     g = shell(h, f, b, arm)
     ribbing(g, 24.3, f, 9.8, 2.5, arm, 3.9, 2.6)
     # The hood: two halves, x from its opening to the back, sewn over the crown and to the neck. Of double cloth, like a collar.
-    nf, nb, tall = long(f['neck']), long(b['neck']), 12.4
+    nf, nb, tall = long(f['neck']), long(b['neck']), 13.4
     base = curve((0, 0), (nf, .5), (nf + nb, -.6))
     k = np.searchsorted(base[:, 0], nf)
-    q = {'nf': base[:k + 1], 'nb': base[k:], 'crown': curve(base[-1], (nf + nb + 2.2, -6), (nf + nb + .3, -tall - 1.3), (4., -tall - .4), (0, -tall)), 'face': curve((0, -tall), (0, 0))}
+    q = {'nf': base[:k + 1], 'nb': base[k:], 'crown': curve(base[-1], (nf + nb + 3.6, -5), (nf + nb + 5., -tall - 3), (6., -tall - 1.6), (0, -tall)), 'face': curve((0, -tall), (0, 0))}
     # It starts as it will lie, a bag on the back with the opening on top. Seen from the front corner of the neck: r goes round the neck, a from the seam (0) to the rim (1).
     polar = lambda p: (np.hypot(*p.T), np.clip(np.arctan2(-p[:, 1], p[:, 0]) / np.pi * 2, 0, 1))
     far, turn = polar(q['crown'])
     t = np.linspace(0, 1, 90)
     ring = lambda wide, z0, z1, y: even(np.c_[wide * np.sin(np.pi * t), np.interp(t, [0, .25, .5, .75, 1], y), (z0 + z1) / 2 + (z0 - z1) / 2 * np.cos(np.pi * t)], 89)
-    seam, rim = ring(3.5, 3.3, -2.8, [-3.2, -1.5, 0, 0, -.2]), ring(3.35, 3.4, -3.7, [-3.1, -1., 1., 1.8, 2.1])
-    way = np.array([(.2, .2, 1), (.7, .1, .5), (.75, -.1, -.55), (.5, -.7, -.7), (0, -1, -.3)])
+    seam, rim = ring(3.5, 3.3, -2.8, [-3.2, -1.5, 0, 0, -.2]), ring(3.5, 3.4, -4.2, [-3.1, -1., 1.2, 2.3, 2.7])
+    way = np.array([(.2, .2, 1), (.7, .1, .5), (.6, -.1, -.6), (.35, -.8, -.6), (0, -1, -.3)])
     for n, s in (('R', 1), ('L', -1)):
         def place(p, s=s):
             r, a = polar(p)
@@ -248,6 +248,6 @@ def denim(h=.46):
     b = half(3.3, .8, (10., 2.1), (11.6, 11.2), (11.4, 23.6), hollow=(9.6, 9.8), waist=-.2)
     # Cut away in front, so that it hangs open.
     f['neck'] = f['neck'][f['neck'][:, 0] > 2.]
-    f['hem'] = curve(f['hem'][0], (7, 24.2), (3.7, 25.))
+    f['hem'] = curve(f['hem'][0], (7.5, 24.2), (4.8, 24.8))
     f['edge'] = curve(f['hem'][-1], f['neck'][0])
     return shell(h, f, b, sleeve(long(f['arm']), 8.1, 23.6, 5.3), open_=True)

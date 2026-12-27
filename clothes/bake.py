@@ -11,24 +11,25 @@ import pickle
 import sys
 import time
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 import cut
-from cut import PARTS
+from cut import PARTS, even, long
 from hang import Cloth, Form, Skin
-from trim import Make, inset, unit
+from trim import Make, inset, loop, unit
 
 TILT = np.radians(14)
 
 
 def tshirt(m):
     rib = [(-.12, .02), (-.1, .07), (.05, .115), (.55, .115), (.68, .07), (.7, .02), (.6, -.02), (-.05, -.03)]
-    m.band(m.loop(), rib, True, 'trim', lean=(0, .25, 0))
+    m.band(loop(m.g), rib, True, 'trim', lean=(0, .25, 0))
     for e in ('F.hem', 'B.hem', 'SR.cuff', 'SL.cuff'):
         m.hem(e)
 
 
 def stand(m, high, gap=1, lean=(0, 1.6, 0), thick=.05):
     """A stand collar with round corners, open in front."""
-    ids = m.loop()[gap:-gap]
+    ids = loop(m.g)[gap:-gap]
     p = m.frame(ids, smooth=1.5)[0]
     l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
     c = np.minimum(np.minimum(l, l[::-1]), .6)
@@ -53,14 +54,16 @@ def hoodie(m):
     for s, y in ((1, 12.2), (-1, 11.4)):
         m.cord([(s * .75, 3.9), (s * 1.15, 5.2), (s * 1.3, 8), (s * 1.2, y)], 'F')
         m.button((s * .75, 3.95), 'F', .17, 'metal', .05)
-    for e in ('HR.face', 'HL.face'):
-        m.hem(e, .3, .035)
+    ids = np.r_[m.g['edge']['HR.face'][::-1], m.g['edge']['HL.face'][1:]]
+    rim = [(-.36, .02), (-.3, .09), (-.08, .16), (.1, .12), (.16, .02), (.1, -.08), (-.08, -.12), (-.3, -.06)]
+    m.band(ids, rim, False, 'collar', smooth=.7, ends=1.5)
+    m.F[-1] = np.concatenate([m.g['flat'][ids] + [max(0, -a), 0] for a, _ in rim])      # printed like the hood it lies on
     for e in ('RF.end', 'RB.end', 'CR.end', 'CL.end'):
         m.hem(e, .5, .13)
 
 
 def denim(m):
-    m.collar(m.loop('FR.neck FL.neck'), fall=2.7, point=1.2, tip=1.1, skin=Skin(m.x, m.g['who'][m.g['tri']]))
+    m.collar(loop(m.g), fall=2.7, point=1.2, tip=1.1, skin=Skin(m.x, m.g['who'][m.g['tri']]))
     for k, s in (('R', 1), ('L', -1)):
         f = 'F' + k
         m.strip(f + '.edge', 1.35, .06)
@@ -91,10 +94,10 @@ PIECES = {
                    area={'chest': ['front', -6, 5.6, 12, 15], 'back': ['back', -6, 4.6, 12, 15], 'sleeve': ['left', -2, 3.6, 4, 4]}),
     'kurta': dict(trim=kurta, bend=.03, look='weave', stitch=[('hem cuff slitR slitL', 'one', .7)],
                   area={'chest': ['front', -5.5, 15.9, 11, 10], 'back': ['back', -6, 5, 12, 14], 'sleeve': ['left', -2, 7, 4, 5], 'border': {'hem': 4.5, 'cuff': 2.6}}),
-    'hoodie': dict(trim=hoodie, bend=.05, stiff={'HR': 5, 'HL': 5, 'HR.face': 10, 'HL.face': 10}, look='fleece', stitch=[('face', 'one', 1.), ('hem', 'twin', .15)],
-                   area={'chest': ['front', -5.5, 5.4, 11, 9.8], 'back': ['back', -6, 7, 12, 14], 'sleeve': ['left', -2, 8, 4, 6]}),
-    'denim': dict(trim=denim, bend=.12, stiff={'FR.edge': 5, 'FL.edge': 5, 'FR.hem': 4, 'FL.hem': 4, 'B.hem': 4}, look='denim', over='tshirt', stitch=[('hem', 'twin', 1.6), ('hem edge cuff', 'one', .12), ('cuff', 'twin', 1.9), ('edge', 'twin', 1.25)],
-                  area={'under': ['front', -4, 5.2, 8, 15], 'back': ['back', -6, 7.6, 12, 12], 'sleeve': ['left', -2, 8, 4, 6]}),
+    'hoodie': dict(trim=hoodie, bend=.05, stiff={'HR': 8, 'HL': 8, 'HR.face': 12, 'HL.face': 12}, pegs=.7, look='fleece', stitch=[('face', 'one', .95), ('hem', 'twin', .15)],
+                   area={'chest': ['front', -5.5, 5.4, 11, 9.8], 'back': ['back', -6, 9.6, 12, 12], 'sleeve': ['left', -2, 8, 4, 6]}),
+    'denim': dict(trim=denim, bend=.12, stiff={'FR.edge': 5, 'FL.edge': 5, 'FR.hem': 4, 'FL.hem': 4, 'B.hem': 4}, look='denim', over='tshirt', open=.5, stitch=[('hem', 'twin', 1.6), ('hem edge cuff', 'one', .12), ('cuff', 'twin', 1.9), ('edge', 'twin', 1.25)],
+                  area={'under': ['front', -2.8, 5.4, 5.6, 9], 'back': ['back', -6, 7.6, 12, 12], 'sleeve': ['left', -2, 8, 4, 6]}),
 }
 
 
@@ -107,19 +110,22 @@ def hang(name, spec, out):
     form = Form(.1 if under else 0)
     hood = np.zeros((c.n, 1), np.float32)
     for q in ('HR', 'HL') if name == 'hoodie' else ():                         # the rim of the hood stays on its curve, the rest falls
-        hood[g['who'][g['panel'] == g['names'].index(q)]] = .6
+        i = g['panel'] == g['names'].index(q)
+        hood[g['who'][i]] = .6
+        c.pull[g['who'][i], 1] = -2.5 * np.clip(g['flat'][i, 0] / 3, 0, 1) * np.clip(-g['flat'][i, 1] / 5, 0, 1)
         c.hold[g['who'][g['edge'][q + '.face'][:-4]]] = 0
 
-    def calm(x):                                               # thick fleece has no small creases
+    def calm(x):                                               # thick fleece has no small creases, and its neck seam is even
         for _ in range(5 if hood.any() else 0):
-            x = x + hood * (c.mean @ x - x)
+            i = g['who'][loop(g)[:-1]]
+            x = x + hood * (c.mean @ x - x); x[i] = gaussian_filter1d(x[i], 1.5, axis=0, mode='wrap')
         return x
-    c.fall(form, .5, gravity=(0, -.05, 0), drag=12, iron=.5)
+    c.fall(form, .5, gravity=(0, -.05, 0), drag=12, iron=.5 * (hood == 0))
     if under:
         c.under = Skin(*under[0]); c.touch = .3
         c.hold[g['who'][np.concatenate([g['edge'][k] for k in e])]] = 0
         k = np.isin(g['panel'], [g['names'].index(p) for p in ('FR', 'FL')])
-        c.pull[g['who'][k], 0] = np.sign(g['flat'][k, 0]) * np.clip(1 - (np.abs(g['flat'][k, 0]) - 2) / 8, 0, 1) * .5
+        c.pull[g['who'][k], 0] = np.sign(g['flat'][k, 0]) * np.clip(1 - (np.abs(g['flat'][k, 0]) - 2) / 8, 0, 1) * spec['open']
     c.fall(form, .9, arms=(42, spec.get('arms', 80)))
     c.fall(form, 1.2, drag=4)
     s = np.abs(c.strain())
@@ -188,6 +194,25 @@ def lines(g, spec, drawn):
     return out
 
 
+def outline(g):
+    """The edge of every panel of the pattern by part, as closed polygons for the print file."""
+    out = {}
+    for p in g['names']:
+        runs = [g['flat'][ids] for e, ids in g['edge'].items() if e.split('.')[0] == p]
+        part = PARTS[g['part'][g['edge'][next(e for e in g['edge'] if e.split('.')[0] == p)][0]]]
+        q = np.concatenate([even(r, 1 if long(r) < 1.001 * np.linalg.norm(r[-1] - r[0]) else 6)[:-1] for r in runs]) * [-1 if part in ('back', 'right') else 1, 1]
+        assert len(q) <= 60
+        out.setdefault(part, []).append(np.round(q, 2).tolist())
+    return out
+
+
+def pegs(g, x, at):
+    """Where two clothes pegs bite: on both shoulder seams, so far from the neck to the arm."""
+    ids = [g['who'][g['edge'][next(k for k in names if k in g['edge'])]] for names in (('F.shL', 'FL.sh'), ('F.shR', 'FR.sh'))]
+    ids = [i if abs(x[i[0], 0]) < abs(x[i[-1], 0]) else i[::-1] for i in ids]
+    return [np.round(x[i[round(at * (len(i) - 1))]], 2).tolist() for i in ids]
+
+
 def pack(path, head, arrays):
     raw = []
     for kind, a in arrays:
@@ -206,7 +231,8 @@ def pack(path, head, arrays):
 def bake(name, out):
     t0, spec = time.time(), PIECES[name]
     g, states = hang(name, spec, out)
-    pickle.dump([(x, g['who'][g['tri']]) for x in states], open(f'{out}/{name}.pkl', 'wb'))
+    body = g['who'][g['tri'][g['part'][g['tri'][:, 0]] < 2]]     # a jacket lies on the body only: sleeves below it are not shown, or hang outside
+    pickle.dump([(x, body) for x in states], open(f'{out}/{name}.pkl', 'wb'))
     made = []
     for x in states:
         m = Make(g, x); spec['trim'](m); made.append(m.done()); drawn = m.drawn
@@ -233,7 +259,7 @@ def bake(name, out):
     hem = {e: round(float(g['flat'][g['edge'][k], 1].max()), 2) for e, k in (('front', 'F.hem'), ('back', 'B.hem'), ('sleeve', 'SR.cuff')) if k in g['edge']}
     span = np.concatenate([down] + [(q[0] * [1, -1, 1])[order] for q in made[1:]])
     head = dict(name=name, n=len(p), t=len(tri), step=step, look=spec['look'], over=spec.get('over'), box=[np.round(down.min(0), 2).tolist(), np.round(down.max(0), 2).tolist()],
-                size=np.round(2 * np.abs(span[:, 0]).max(), 1).tolist(), low=round(float(span[:, 1].max()), 2), area=spec['area'], hem=hem, ext=ext, lines=lines(g, spec, drawn))
+                size=np.round(2 * np.abs(span[:, 0]).max(), 1).tolist(), low=round(float(span[:, 1].max()), 2), area=spec['area'], pegs=pegs(g, states[0], spec.get('pegs', .5)), hem=hem, ext=ext, outline=outline(g), lines=lines(g, spec, drawn))
     two = lambda a, s: [(2, np.round(a[:, k] / s).astype(int)) for k in range(a.shape[1])]
     arrays = two(down, step) + two(sway[0] * [1, -1, 1], .01) + two(sway[1] * [1, -1, 1], .01) + two(flat, .005)
     arrays += [(1, np.round(o[:, k] * 127).astype(np.int8)) for k in (0, 1)] + [(1, part.astype(np.uint8))] + [(1, np.round(np.clip(q, 0, 1) * 255).astype(np.uint8)) for q in shade]

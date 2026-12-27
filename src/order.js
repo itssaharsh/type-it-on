@@ -24,7 +24,7 @@ export function whereOn(look, piece, person, repeats = Boolean(DESIGNS.find((d) 
   const p = plan(look, { repeats }), [below, top] = isOver(piece) ? [" of the T-shirt", " of the jacket"] : ["", ""];
   const what = { spot: designName(look.pattern) + (look.pattern === "number" ? " (" + saysOn(look, person) + ")" : ""), words: "words" };
   return [
-    p.repeat && what.spot + " all over" + (below && " the T-shirt"),
+    p.repeat && what.spot + (p.only ? " on both sleeves" + top : " all over" + (below && " the T-shirt")),
     p.border && !p.repeat && what.spot + " along the edge" + below,
     p.chest && what[p.chest] + " on the chest" + below,
     p.back && what[p.back] + " on the back" + top,

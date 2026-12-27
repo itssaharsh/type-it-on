@@ -26,20 +26,24 @@ export function printJobs({ look, people, heads, own }) {
   };
   for (const { piece, people: who } of piles(people, look.wear)) {
     const top = heads[piece] ?? heads.tshirt, over = Boolean(top.over), main = over ? heads[top.over] : top, folder = fileBase(PIECES[piece]), below = over ? "t-shirt-" : "", above = over ? "jacket-" : "", chest = (over && top.area.under) || main.area.chest;
+    const jacket = over && p.only, cutFrom = jacket ? top : main; // the piece that is cut from printed cloth
     if (p.repeat || p.border) for (const [part, name] of Object.entries(PARTS)) {
-      const [l, t, r, b] = main.ext[part], polygons = main.outline?.[part] ?? [[[l, t], [r, t], [r, b], [l, b]]]; // a piece baked before its outline was: the box it fits in
-      const xs = polygons.flat().map((q) => q[0]), ys = polygons.flat().map((q) => q[1]), box = [Math.min(...xs) - ROOM, Math.min(...ys) - ROOM], tall = main.area.border?.hem ?? 3, hem = part === "front" || part === "back" ? main.hem.front : main.hem.sleeve;
+      const polygons = cutFrom.outline?.[part]; if (!polygons || (p.only && part !== "left" && part !== "right")) continue;
+      const xs = polygons.flat().map((q) => q[0]), ys = polygons.flat().map((q) => q[1]), box = [Math.min(...xs) - ROOM, Math.min(...ys) - ROOM], tall = cutFrom.area.border?.hem ?? 3, hem = part === "front" || part === "back" ? cutFrom.hem.front : cutFrom.hem.sleeve, label = name.replace("-", " ") + (jacket ? " of the jacket" : over ? " of the T-shirt" : "");
       const words = p.repeat && p.chest === "words" && part === chest[0] ? fit(chest, 1.25) : null;
-      add(folder, below + name, { dpi: CLOTH_DPI, ink, part, polygons, box, w: Math.max(...xs) + ROOM - box[0], h: Math.max(...ys) + ROOM - box[1], tile: p.repeat, band: p.border && hem ? { tall, hem } : null, words,
-        about: "The " + name.replace("-", " ") + (over ? " of the T-shirt" : "") + (p.repeat ? ", whole cloth" + (words ? " with the words on it" : "") : ", only the edge is printed") + "." });
+      add(folder, (jacket ? above : below) + name, { dpi: CLOTH_DPI, ink: jacket ? JACKET_INK : ink, label, polygons, box, w: Math.max(...xs) + ROOM - box[0], h: Math.max(...ys) + ROOM - box[1], tile: p.repeat, band: p.border && hem ? { tall, hem } : null, words,
+        about: "The " + label + (p.repeat ? ", whole cloth" + (words ? " with the words on it" : "") : ", only the edge is printed") + "." });
     }
     const spot = (what, area, name, color, where) => {
       if (!what || !area) return;
-      const rect = fit(area, what === "words" ? 1.25 : 1), [, y, w, h] = rect, about = (what === "words" ? "The words" : designName(look.pattern)) + " for the " + where + ". Top edge " + inches(y) + " in below the top of the shoulder" + ", in the middle.";
-      if (what === "spot" && look.pattern === "number") for (const one of who) add(folder, name + "-" + fileBase(one.name + " " + (one.number ?? ""), "person"), { dpi: SPOT_DPI, ink: color, rect, w, h, what, says: saysOn(look, one), about: "For " + one.name + ". " + about });
-      else add(folder, name, { dpi: SPOT_DPI, ink: color, rect, w, h, what, says: look.text, about });
+      let [x, y, w, h] = fit(area, what === "words" ? 1.25 : 1);
+      const pad = what === "words" ? w / 12 : 0; // the signs above a Hindi line reach out of the print area
+      x -= pad; y -= pad; w += 2 * pad; h += pad;
+      const rect = [x, y, w, h], about = (what === "words" ? "The words" : designName(look.pattern)) + " for the " + where + ". Top edge " + inches(y) + " in below the top of the shoulder" + ", in the middle.";
+      if (what === "spot" && look.pattern === "number") for (const one of who) add(folder, name + "-" + fileBase(one.name + " " + (one.number ?? ""), "person"), { dpi: SPOT_DPI, ink: color, rect, w, h, pad, what, says: saysOn(look, one), about: "For " + one.name + ". " + about });
+      else add(folder, name, { dpi: SPOT_DPI, ink: color, rect, w, h, pad, what, says: look.text, about });
     };
-    if (!p.repeat) spot(p.chest, chest, below + "chest", ink, "chest" + (over ? " of the T-shirt" : ""));
+    if (!p.repeat || p.only) spot(p.chest, chest, below + "chest", ink, "chest" + (over ? " of the T-shirt" : ""));
     spot(p.back, top.area.back, above + "back", over ? JACKET_INK : ink, "back" + (over ? " of the jacket" : ""));
     spot(p.sleeve, top.area.sleeve, above + PARTS[top.area.sleeve?.[0]], over ? JACKET_INK : ink, "right sleeve" + (over ? " of the jacket" : ""));
   }
@@ -53,12 +57,15 @@ export function shades(hex) {
 }
 const hexOf = (rgb) => "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
 
+/** 32 steps from nothing to full: nobody sees them on cloth, and soft dye packs to half the size. */
+const LEVELS = Uint8Array.from({ length: 256 }, (_, v) => Math.round(Math.round(v / 255 * 31) * 255 / 31));
+
 /** From the map (red how much ink, green how deep, blue a line) to ink on nothing. */
 export function inked(rgba, table) {
   const px = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length / 4);
   for (let i = 0; i < px.length; i++) {
     const v = px[i], r = v & 255, b = (v >>> 16) & 255, a = v >>> 24, most = b > r ? b : r;
-    px[i] = ((a === 255 ? most : Math.round(most * a / 255)) << 24) | (b > r ? 0 : table[(v >>> 8) & 255]);
+    px[i] = (LEVELS[a === 255 ? most : Math.round(most * a / 255)] << 24) | (b > r ? 0 : table[LEVELS[(v >>> 8) & 255]]);
   }
 }
 
@@ -99,11 +106,13 @@ export function zip(files, now = new Date()) {
 }
 
 export function readMe({ look, people, heads, own }, jobs) {
-  const design = designOf(look, own), ink = inkOn(look.cloth, look.ink), cream = jobs.some((j) => j.ink !== ink), whole = jobs.find((j) => j.tile), cut = jobs.find((j) => j.polygons), lines = ["PRINT FILE", ""];
+  const design = designOf(look, own), p = plan(look, { repeats: Boolean(design?.repeat) }), ink = inkOn(look.cloth, look.ink), cream = jobs.some((j) => j.ink !== ink), whole = jobs.find((j) => j.tile), cut = jobs.find((j) => j.polygons), lines = ["PRINT FILE", ""];
   for (const { piece, people: who, sizes } of piles(people, look.wear)) {
     const folder = fileBase(PIECES[piece]), mine = jobs.filter((j) => j.folder === folder), open = who.length - sizes.reduce((n, [, k]) => n + k, 0);
     lines.push(PIECES[piece].toUpperCase() + ", " + who.length + " in all: " + [...sizes.map(([s, k]) => k + " x " + s), open && open + " x size not known yet"].filter(Boolean).join(", "));
     if ((heads[piece] ?? heads.tshirt).over) lines.push("Hangs open over a T-shirt. Each needs both.");
+    if (!heads[piece]) lines.push("Drawn on the shape of a T-shirt for now.");
+    if ((p.repeat || p.border) && !mine.some((j) => j.polygons)) lines.push("The pattern of this piece is not ready yet, so the files for its cloth are missing.");
     for (const j of mine) lines.push("  " + j.name, "    " + inches(j.w) + " x " + inches(j.h) + " in, " + j.dpi + " dpi. " + j.about);
     lines.push("");
   }
@@ -111,9 +120,10 @@ export function readMe({ look, people, heads, own }, jobs) {
   lines.push("HOW TO PRINT", "Print at 100 percent. The true size is in each file.");
   if (cut) {
     const front = cut.polygons.flat().map((q) => q[0]);
-    lines.push("Cloth: cut along the thin black line. Seams and hems are half an inch inside it. The short marks show the middle.", "The shapes are one size: the " + cut.part + " is " + inches(Math.max(...front) - Math.min(...front)) + " in wide without the half inch. For other sizes use your own pattern." + (whole ? " The design comes again every " + inches(design.repeat[0]) + " x " + inches(design.repeat[1]) + " in." : ""));
+    lines.push("Cloth: cut along the thin black line. Seams and hems are half an inch inside it. The short marks show the middle.", "The shapes are one size: the " + cut.label + " is " + inches(Math.max(...front) - Math.min(...front)) + " in wide without the half inch. For other sizes use your own pattern." + (whole ? " The design comes again every " + inches(design.repeat[0]) + " x " + inches(design.repeat[1]) + " in." : ""));
   }
-  if (whole) lines.push("Collars, cuffs, hoods and ribs have no file: they stay plain, or are cut from what is left of the cloth.");
+  if (p.only) lines.push("Only the two sleeves are printed, the rest stays plain.");
+  else if (whole) lines.push("Collars, cuffs, hoods and ribs have no file: they stay plain, or are cut from what is left of the cloth.");
   lines.push("Left and right are those of the person who wears it.", "", "order.csv says who gets what, in which size.", "");
   return lines.join("\r\n");
 }
@@ -123,8 +133,8 @@ export async function printFile({ look, people, heads, own, progress = () => {} 
   const { measure } = await import("./words.js"), order = { look, people, heads, own }, design = designOf(look, own), jobs = printJobs(order), files = [], made = new Map(), breath = () => new Promise((r) => setTimeout(r));
   await Promise.all(Object.values(FACES).map((f) => document.fonts.load(fontOf(f, 40))));
   const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.round(w), height: Math.round(h) }), sheet = canvas(1, 1), c = sheet.getContext("2d", { willReadFrequently: true }), face = FACES[look.face] ?? FACES.iron, laid = set({ text: look.text, face: look.face }, measure), kept = new Map();
-  // One repeat, or six inches of the edge, once for all parts.
-  const tileOf = (kind, w, h) => kept.get(kind) ?? kept.set(kind, (() => { const t = canvas(w * CLOTH_DPI, h * CLOTH_DPI); design[kind](t.getContext("2d", { willReadFrequently: true }), t.width, t.height); return t; })()).get(kind);
+  // One repeat, or six inches of the edge, once for all parts. Only the spiral is so large that it gets fewer dots, and it is all blur.
+  const tileOf = (kind, w, h) => kept.get(kind) ?? kept.set(kind, (() => { const k = Math.min(CLOTH_DPI, Math.sqrt(4.5e6 / (w * h))), t = canvas(w * k, h * k); design[kind](t.getContext("2d", { willReadFrequently: true }), t.width, t.height); return t; })()).get(kind);
 
   /** The words with their place at (x, y), u pixels an inch; bare: cloth without print round them, as in words.js. */
   function write(x, y, u, bare) {
@@ -151,7 +161,7 @@ export async function printFile({ look, people, heads, own, progress = () => {} 
       const W = Math.round(job.w * job.dpi), H = Math.round(job.h * job.dpi), table = shades(job.ink).map(([r, g, b]) => r | (g << 8) | (b << 16));
       bytes = await png(W, H, job.dpi, (y, n) => {
         Object.assign(sheet, { width: W, height: n }); c.translate(0, -y);
-        if (job.polygons) cloth(job); else if (job.what === "words") write(0, 0, W / 12); else design.spot(c, W, H, { text: job.says, face });
+        if (job.polygons) cloth(job); else if (job.what === "words") write(job.pad * job.dpi, job.pad * job.dpi, job.pad * job.dpi); else design.spot(c, W, H, { text: job.says, face });
         const { data } = c.getImageData(0, 0, W, n); inked(data, table); return data;
       }, breath); made.set(same, bytes);
     }
