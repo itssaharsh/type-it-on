@@ -10,7 +10,7 @@ const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eig
 export function countLine(people) {
   if (!people.length) return "No names yet. Who is in?";
   const { counts, missing } = tally(people);
-  const sizes = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([s, n]) => n + " " + s).join(", ");
+  const sizes = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([s, n]) => n + " " + s).join(", ");
   const n = people.length;
   let line = (sizes ? sizes + ". " : "") + (WORDS[n] ?? n) + (n === 1 ? " shirt." : " shirts.");
   if (missing.length) {

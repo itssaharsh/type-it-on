@@ -10,8 +10,8 @@ test("names: lines, commas, list marks, spaces", () => {
 
 test("count: a sentence, biggest pile first, who to ask", () => {
   const p = (size, name = "a") => ({ name, size });
-  assert.equal(countLine([p("M"), p("L"), p("L"), p("XL"), p("M"), p("L")]), "3 L, 2 M, 1 XL. Six shirts.");
-  assert.equal(countLine([p("S"), p("", "Priya"), p("", "Dev")]), "1 S. Three shirts. Ask Priya and Dev for a size.");
+  assert.equal(countLine([p("M"), p("L"), p("L"), p("XL"), p("M"), p("L")]), "3 L, 2 M, 1 XL. Six shirts.");
+  assert.equal(countLine([p("S"), p("", "Priya"), p("", "Dev")]), "1 S. Three shirts. Ask Priya and Dev for a size.");
   assert.equal(countLine([p("", "Dev")]), "One shirt. Ask Dev for a size.");
   assert.equal(countLine(["A", "B", "C", "D", "E", "F"].map((n) => p("", n))), "Six shirts. Ask A, B, C and 3 more for a size.");
   assert.equal(countLine([]), "No names yet. Who is in?");

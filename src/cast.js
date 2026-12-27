@@ -17,6 +17,8 @@ export function places(n, W, H, { big = 1, lead = false } = {}) {
   return Array.from({ length: n }, (_, i) => {
     const off = i - mid, far = Math.abs(off), c = far < .75;
     if (phone) return { x: W * (.51 + off * .465), y: Math.min(H * (c ? .985 : .9), H * .9 + W * .1) - W * (n < 3 || c ? .83 : .67) * big, torso: W * (n < 3 || c ? .83 : .67) * big, back: far * .16, rz: -off * .05 };
-    const gap = Math.min(W * .99 / n, 480 * u), torso = Math.min(403 * u, gap * (n > 3 ? 1.06 : .87)) * (c ? (lead ? 1.3 : 1) : .915) * big; return { x: W / 2 + off * gap - (n === 3 ? 10 * u : 0), y: H * (c ? .985 : .925) - torso, torso, back: Math.min(.5, far * .16), rz: -off * .042 };
+    // The front letters of the heap are up to 205 px tall and must not hide the words, so smaller people stand higher, up to the heading.
+    const gap = Math.min(W * .99 / n, 480 * u), torso = Math.min(403 * u, gap * (n > 3 ? 1.06 : .87)) * (c ? (lead && i === n >> 1 ? 1.3 : 1) : .915) * big;
+    return { x: W / 2 + off * gap - (n === 3 ? 10 * u : 0), y: Math.min(H * (c ? .985 : .925) - torso, Math.max(H * .2 + torso * .76, H - 205 - torso * .74)), torso, back: Math.min(.5, far * .16), rz: -off * .042 };
   });
 }

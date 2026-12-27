@@ -57,9 +57,9 @@ function layout(now = true) {
   W = root.clientWidth; H = innerHeight; const phone = W < 760; if (phone !== narrow && sets[0].length) castAll(); stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 2 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
   const put = (f, slot, stop, z = -.35) => { const a = stage.at(slot.x, slot.y, stop, z - (slot.back ?? 0)); f.place({ x: a.x, y: a.y, torso: slot.torso * a.k, z: z - (slot.back ?? 0), rz: slot.rz ?? 0, floor: stage.floors[stop] }, now); };
   const lead = shirtFirst(people); places(line.length, W, H, { lead }).forEach((s, i) => { put(sets[0][i], s, 0); const b = document.querySelector('.who[data-id="' + line[i].id + '"]'); if (b) { b.hidden = phone && lead; const half = Math.min(80, b.offsetWidth / 2); b.style.left = Math.min(W - half - 6, Math.max(half + 6, s.x)) + "px"; b.style.top = Math.max(120, s.y - s.torso * (lead ? .24 : .5) - b.offsetHeight * .5) + "px"; } });
-  places(line.length, W, H, { big: 1.08, lead }).forEach((s, i) => put(sets[1][i], { ...s, y: s.y + H * (phone ? -.02 : .05) }, 1));
+  places(line.length, W, H, { big: 1.08, lead }).forEach((s, i) => put(sets[1][i], { ...s, y: s.y + H * (phone ? -.02 : .025) }, 1));
   const u = Math.min(H / 900, W / 1300), last = sections[4], foot = last.offsetHeight, room = parseFloat(getComputedStyle(last).paddingBottom);
-  places(line.length, W, room * 1.12, { big: !phone ? 1 : line.length > 3 ? 1.15 : .66, lead }).forEach((s, i) => put(sets[4][i], { ...s, y: s.y + foot - room * 1.12 - (!phone ? 70 : line.length > 3 ? 50 : 88) }, 4));
+  places(line.length, W, room * 1.12, { big: !phone ? 1 : line.length > 3 ? 1.15 : .66, lead }).forEach((s, i) => put(sets[4][i], { ...s, y: s.y + foot - room * 1.12 - (!phone ? 55 : line.length > 3 ? 50 : 88) }, 4));
   if (sets[2].length) { const s = phone ? { x: W * .755, y: H * .56, torso: W * .56 } : { x: W * .81, y: H * .985 - 420 * u, torso: 420 * u }; put(sets[2][0], s, 2); const px = phone ? W * .0155 : 16 * u, x = phone ? W * .245 : W * .482, y = phone ? H * .6 : H * .56, a = stage.at(x, y, 2, -.2); flat.position.set(a.x, a.y, -.2); flat.scale.setScalar(px * a.k); const el = $("#flat"); Object.assign(el.style, { left: x - 6 * px + "px", top: y + (333.33 / 42.667 - 18.75) * px + "px", width: 12 * px + "px", height: 15 * px + "px" }); }
   if (sets[3].length) { const t = phone ? W * .54 : 385 * u, y = H * (phone ? .87 : .96) - t; sets[3].forEach((f, i) => { const x = W * (phone ? [.27, .75][i] : [.55, .835][i]); put(f, { x, y, torso: t }, 3); const el = $(i ? ".under.theirs" : ".under.ours"); el.style.left = x + "px"; el.style.top = y + t * (phone ? .6 : .66) + "px"; }); }
   buildBig();
@@ -173,7 +173,7 @@ async function dress(f) { const s = new Figure(empty.print, { landmarks: empty.l
 
 $("#tally").textContent = IDEAS;
 async function start() {
-  const [photo, shirtOnly, nobody, samples] = await Promise.all([bitmap("/people/empty.png"), bitmap("/people/empty-mask.png"), fetch("/people/empty.json").then((r) => r.json()), Promise.all(SAMPLES.map(loadPerson)), fontsReady]); people.push(...samples);
+  const [photo, shirtOnly, nobody, samples] = await Promise.all([bitmap("/people/empty.png"), bitmap("/people/empty-mask.png"), fetch("/people/empty.json").then((r) => r.json()), Promise.allSettled(SAMPLES.map(loadPerson)).then((all) => all.flatMap((r) => r.value ?? [])), fontsReady]); people.push(...samples);
   // A stop is shown when there is a picture for it.
   for (const [id, on] of [["once", samples.some((p) => p.map)], ["check", samples.some((p) => p.clothsy)]]) { $("#" + id).classList.toggle("later", !on); $('nav [href="#' + id + '"]').hidden = !on; } $(".note").hidden = shirtFirst(people);
   for (const p of await savedPeople()) await (p.map ? adopt(p) : Promise.resolve()).then(() => people.push(p), () => {});

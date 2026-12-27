@@ -286,7 +286,10 @@ export class Letters {
       this.world.timestep = max(dt, 1e-3); this.world.step(); move = true;
     }
     for (const l of this.loose) {
-      if (l.mode === "rest") continue; if (l.mode === "body") { if (!l.body.isSleeping()) { l.p.copy(l.body.translation()); l.q.copy(l.body.rotation()); } continue; }
+      if (l.mode === "rest") continue; if (l.mode === "body") {
+        if (!l.body.isSleeping()) { l.p.copy(l.body.translation()); l.q.copy(l.body.rotation()); }
+        if (l.p.y > 1.6 && (l.age > 2 || l.body.isSleeping())) { this.world.removeRigidBody(l.body); Object.assign(l, { body: null, mode: "sink", t: 0, was: l.size }); } else continue;   // one that came to rest on top of a tall letter would hide a chest
+      }
       move = true; l.t += dt;
       if (l.mode === "off") {                                   // the top edge comes first
         const k = min(1, l.t / l.off), a = l.at, up = MID * a.size, rz = a.rz ?? 0; l.size = a.size * mix(1, GROW, ease(k)); l.thin = .2 + .8 * k; l.press = 1 - k; l.wide = mix(a.wide ?? 1, 1, k); l.q.setFromAxisAngle(Z, rz).multiply(q2.setFromAxisAngle(tmp.set(1, 0, 0), .7 * k * k)); place(l, a.x - Math.sin(rz) * up, a.y + Math.cos(rz) * up + .25 * k, mix(a.z, 1.1, k * k)); if (k === 1) this.tumble(l);
