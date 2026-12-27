@@ -36,8 +36,8 @@ export class Garment {
   print(look, words, who, { dry = true } = {}) {
     const { pattern: id } = look, p = plan(look, { repeats: repeats(id) }), { main, jacket } = this, area = (jacket ?? main).head.area, said = { text: look.text, face: words.laid }, own = (place) => (id === "number" ? { text: [who?.name, who?.number].filter(Boolean).join(" ") || look.text, face: words.laid } : said);
     const on = (what, place, rect) => (what === "words" ? { map: words.texture, rect } : what === "spot" ? { map: spotOf(id, own(place)), rect } : null), square = (a) => a && fit(a, 1), tall = (a) => a && fit(a, 1.25), back = p.back && (p.back === "spot" ? square : tall)(area.back);
-    main.print({ repeat: p.repeat ? clothOf(id) : null, only: p.only, border: p.border ? borderOf(id, main.head.area.border?.hem ?? 3) : null, chest: on(p.chest, "chest", p.chest === "spot" ? this.square : this.words.slice(1)), back: jacket ? null : on(p.back, "back", back), sleeve: jacket ? null : on(p.sleeve, "sleeve", square(main.head.area.sleeve)) });
-    jacket?.print({ back: on(p.back, "back", back), sleeve: on(p.sleeve, "sleeve", square(area.sleeve)) });
+    main.print({ repeat: p.repeat && !(jacket && p.only) ? clothOf(id) : null, only: p.only, border: p.border ? borderOf(id, main.head.area.border?.hem ?? 3) : null, chest: on(p.chest, "chest", p.chest === "spot" ? this.square : this.words.slice(1)), back: jacket ? null : on(p.back, "back", back), sleeve: jacket ? null : on(p.sleeve, "sleeve", square(main.head.area.sleeve)) });
+    jacket?.print({ repeat: p.only ? clothOf(id) : null, only: p.only, back: on(p.back, "back", back), sleeve: on(p.sleeve, "sleeve", square(area.sleeve)) });
     this.shown = p; if (!dry) { this.drying = 0; this.soak.value = 0; }
   }
   /** A point of the words (inches of their 12 x 15) in the world, like Figure.where. */

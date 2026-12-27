@@ -10,7 +10,7 @@ test("typing is one step back, a new design another", () => {
 });
 test("a piece for one person leaves the others alone", () => { const l = new Look({ wear: { a: "kurta", b: "hoodie" } }); l.change({ wear: { a: "tshirt" } }); assert.deepEqual({ ...l.now.wear }, { a: "tshirt", b: "hoodie" }); l.undo(); assert.equal(l.now.wear.a, "kurta"); });
 test("words stay readable wherever the design goes", () => {
-  const w = { text: "Hi", pattern: "booti" }; assert.deepEqual(plan({ ...w, place: "all" }), { repeat: true, border: true, chest: "words", back: null, sleeve: null, bare: true });
+  const w = { text: "Hi", pattern: "booti" }; assert.deepEqual(plan({ ...w, place: "all" }), { repeat: true, only: null, border: true, chest: "words", back: null, sleeve: null, bare: true });
   assert.equal(plan({ ...w, place: "chest" }).back, "words"); assert.equal(plan({ ...w, place: "back" }).chest, "words"); assert.equal(plan({ ...w, text: " ", place: "all" }).bare, false); assert.equal(plan({ ...w, pattern: "crest", place: "all" }, { repeats: false }).chest, "spot"); assert.equal(plan({ text: "Hi", pattern: null, place: "all" }).chest, "words");
 });
 test("a link carries the design and the pieces, and no person", () => {
