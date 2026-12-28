@@ -176,8 +176,16 @@ export function withPiece(person, parts, w, h, after, before) {
   if (a) { const x = canvas(w, h), d = x.createImageData(w, h); changed.forEach((v, i) => { d.data[i * 4 + 3] = v; }); x.putImageData(d, 0, 0); const wide = pixels(x.canvas, "blur(4px)"); changed.forEach((_, i) => { changed[i] = wide[i * 4 + 3] > 40; }); } // a speck that looks the same inside what changed is chance
   const use = a && changed.reduce((n, v) => n + v, 0) < .6 * changed.length; // another picture altogether: no use
   const x = canvas(w, h), d = x.createImageData(w, h); for (let i = 3; i < cloth.length; i += 4) d.data[i] = cloth[i - 3] ? 255 : 0;
-  x.putImageData(d, 0, 0); const soft = pixels(x.canvas, "blur(1.8px)"); // no saw teeth along the cloth
-  for (let i = 0; i < person.length; i++) person[i] = Math.max(Math.min(255, (soft[i * 4 + 3] - 76) * 2.5), use && !changed[i] ? before.person[i] : person[i]);
+  const fill = (test, filter) => { for (let i = 0; i < person.length; i++) d.data[i * 4 + 3] = test(i); x.putImageData(d, 0, 0); return pixels(x.canvas, filter); };
+  x.putImageData(d, 0, 0); const soft = pixels(x.canvas, "blur(1.8px)"), near = pixels(x.canvas, "blur(6px)"); // no saw teeth along the cloth
+  if (use) for (let i = 0; i < person.length; i++) if (!changed[i]) person[i] = before.person[i];
+  // Beside the cloth, what is thinner than a finger and not white like our pieces is a strip of the old background.
+  const seen = a ?? pixels(after, "blur(2px)"), white = (i) => { const c = [seen[i * 4], seen[i * 4 + 1], seen[i * 4 + 2]], low = Math.min(...c); return low > 125 && Math.max(...c) - low < 40; };
+  const beside = fill((i) => (person[i] > 127 && !cloth[i * 4] ? 255 : 0), "blur(4px)"), thick = fill((i) => (beside[i * 4 + 3] > 190 ? 255 : 0), "blur(5px)");
+  for (let i = 0; i < person.length; i++) { if (near[i * 4 + 3] > 6 && thick[i * 4 + 3] < 20 && !white(i)) person[i] = 0; person[i] = Math.max(Math.min(255, (soft[i * 4 + 3] - 76) * 2.5), person[i]); }
+  // Along the cloth one calm line, without the little steps of both masks; hair and hands stay as they are.
+  const line = fill((i) => person[i], "blur(5px)");
+  for (let i = 0; i < person.length; i++) { const k = Math.min(1, near[i * 4 + 3] / 60); person[i] = person[i] * (1 - k) + k * Math.max(0, Math.min(255, (line[i * 4 + 3] - 100) * 4.6)); }
   return person;
 }
 
