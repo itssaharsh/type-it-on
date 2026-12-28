@@ -1,6 +1,6 @@
 # Type It On
 
-![Four people, one design on four different pieces of clothing](docs/page.jpg)
+![One photo; the try-on by Clothsy in our marked T-shirt; the same shirt without the marks; then two designs, live](docs/steps.jpg)
 
 **For the one person who orders the shirts for a team, a club or a family function, and for the shop that prints them.** Everybody in the group wears something else: a kurta, a hoodie, a denim jacket, a T-shirt. Type the words, pick a cloth design, and see it on all of them at once, live. Then collect the sizes and hand the order list and the print file to any print shop.
 
@@ -19,7 +19,7 @@ photo  ->  Clothsy puts on the marked piece  ->  the marks become a map, and com
                     one call a piece                                                          as fast as you type
 ```
 
-For the finished clothes Clothsy can be asked once more. The page then puts its picture beside our print, with a line to slide and the difference between the two in millimetres of cloth.
+For the finished clothes Clothsy can be asked once more. We did that for Jem's T-shirt: the page puts Clothsy's picture beside our print, with a line to slide. The words sit within 13 mm of each other on the cloth.
 
 | Step | Where | What it uses |
 |---|---|---|
@@ -32,6 +32,8 @@ For the finished clothes Clothsy can be asked once more. The page then puts its 
 The measuring clothes are ours too: cut flat, sewn and hung by a cloth solver (`scripts/measure.sh`, pictures in `lib/measure`).
 
 ## What you can do on the page
+
+![Four people, one design on four different pieces of clothing](docs/page.jpg)
 
 - Type, and the letters land on everybody. Hindi and emoji work.
 - 25 cloth designs, all drawn by us, in five places: all over, chest, back, sleeve, edge. Your own picture or a drawing works as well.
