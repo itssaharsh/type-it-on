@@ -12,20 +12,20 @@ import { LOOKS, LINES, OPENING } from "./looks.js";
 import { IDS, designOf, repeats, clothOf, swatch, setOwn, redrawOwn } from "./dye.js";
 import { fromPicture, openPad } from "./own.js";
 import { loadClothes, kinds } from "./clothes.js";
-import { Garment, Pegged, OnThem, Rope, Line } from "./dress.js"; import { Worn } from "./worn.js";
+import { Garment, Pegged, OnThem, Rope, Line } from "./dress.js"; import { Worn } from "./worn.js"; import { Marks } from "./marks.js";
 import { savedPeople, savePerson, forgetPerson } from "./people.js";
 import { orderView } from "./order-view.js"; import { SIZES } from "./order.js";
 import { Curtain } from "./curtain.js"; import { checkView } from "./check-view.js";
 import SAMPLES from "../public/people/all.json";   // written by scripts/people.sh; the first four are on the first screen
 
 const $ = (s) => document.querySelector(s), root = document.documentElement, q = new URLSearchParams(location.search), film = q.has("film"), make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const slow = matchMedia("(prefers-reduced-motion: reduce)"), calm = () => slow.matches || q.has("still") || weak, later = [], wait = (s) => new Promise((r) => later.push([clock + s, r])); let clock = 0, weak = false;
+const slow = matchMedia("(prefers-reduced-motion: reduce)"), calm = () => slow.matches || q.has("still") || weak, later = [], wait = (s) => new Promise((r) => later.push([clock + s, r])), runs = [], run = (s, fn) => new Promise((done) => runs.push({ t: 0, s: calm() ? 0 : s, fn, done })); let clock = 0, weak = false;
 const bitmap = async (u) => { const r = await fetch(u); if (!r.ok) throw Error(u); return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); };
 
 const link = lookFrom(location.hash, IDS);
 const FIRST = { ...OPENING, ...link?.look }, NOTHING = { text: "", face: FIRST.face, ink: FIRST.ink, cloth: "white", pattern: null, place: "all", wear: {} };
 root.style.setProperty("--ink", NOTHING.ink);
-const input = $("#text"), stage = new Stage($("#scene"), NOTHING.ink), { scene } = stage, sections = [...document.querySelectorAll("main > section")], people = [], crew = [], falling = [];
+const input = $("#text"), stage = new Stage($("#scene"), NOTHING.ink), { scene } = stage, sections = () => [...document.querySelectorAll("main > section:not([hidden])")], people = [], crew = [], falling = [], ORDER = () => sections().indexOf($("#order"));
 const INK = { value: new THREE.Color(NOTHING.ink) }, CLOTH = { value: new THREE.Color(CLOTHS.white) }, inkTo = new THREE.Color(NOTHING.ink), clothTo = new THREE.Color(CLOTHS.white), SHARED = { ink: INK, cloth: CLOTH };
 let W = 0, H = 0, scroll = 0, ready = false, group = link?.group ?? "", seats = 4, letters = null, back = false, order = null, sharpest = 1.75, stale = true;
 
@@ -39,20 +39,21 @@ const words = new Words({ text: "", ink: "#f00", face: NOTHING.face, scale: 1, d
 
 // ---- The design, and how it gets onto everybody ---------------------------------------------------------------
 const look = new Look({ ...NOTHING, wear: {} }, (now, was) => { controls(); if (ready) show(now, was); }), curtain = new Curtain({ scene, stage, ink: NOTHING.ink, calm }); let clothes = null, shown = look.now, cover = null, origin = null, from = null;
-const HEAD = $("#h-top").textContent, head = (text, label = HEAD) => {
+const HEAD = $("#h-top").textContent, title = () => (document.body.classList.contains("worn") ? "One try-on. Then every design." : HEAD), head = (text = title(), label = title()) => {
   const h = $("#h-top"); if (h.textContent === text) return; const old = h.cloneNode(true); h.textContent = text; h.ariaLabel = label; if (calm()) return;
   old.removeAttribute("id"); old.ariaHidden = "true"; old.style.cssText = "position:absolute;inset:0 0 auto"; h.after(old); old.animate([{ opacity: 1 }, { translate: "0 -.42em", opacity: 0 }], { duration: 130, easing: "ease-in" }).finished.then(() => old.remove()); h.animate([{ translate: "0 .5em", opacity: 0 }, { opacity: 1, offset: .5 }, { translate: "0 0" }], { duration: 260, delay: 70, fill: "backwards", easing: "cubic-bezier(.2, 1.4, .4, 1)" });
 };
 /** A new design comes behind the big cloth, and everything else happens before everybody's eyes. Who tries one swatch after the other does not wait for the cloth each time: there the new design soaks in through the one before. */
 let shows = 0, trying = false;
 async function show(now, was) {
+  if (telling) { untell(); was = shown; }
   if (!now.pattern || now.pattern === was.pattern || calm() || scroll > H * .6 || trying && shows > 1 && !cover) { await clothes; return put(Boolean(cover)); }
   const mine = cover = {}; shows++; document.body.classList.add("covered"); head("Nobody look."); await curtain.up({ repeat: clothOf(now.pattern), cloth: CLOTHS[now.cloth], ink: inkOn(now.cloth, now.ink), wait: !ready }); await clothes; if (cover !== mine) return;
-  put(true); await wait(.45); if (cover !== mine) return; cover = null; document.body.classList.remove("covered"); const down = curtain.down(); await wait(.3); if (!cover && !picking) head(HEAD); await down;
+  put(true); await wait(.45); if (cover !== mine) return; cover = null; document.body.classList.remove("covered"); const down = curtain.down(); await wait(.3); if (!cover && !picking) head(); await down;
 }
 const font = (k) => document.fonts.load(FACES[k].weight + ' 40px "' + FACES[k].css + '"');
-function put(hidden = false) {
-  const now = look.now, was = shown, changed = (...keys) => keys.some((k) => now[k] !== was[k]), p = plan(now, { repeats: now.pattern ? repeats(now.pattern) : true }); shown = now;
+function put(hidden = false, now = look.now) {
+  const was = shown, changed = (...keys) => keys.some((k) => now[k] !== was[k]), p = plan(now, { repeats: now.pattern ? repeats(now.pattern) : true }); shown = now;
   if (changed("ink")) { const a = from && !calm() ? { x: from.x, y: from.y } : null; stage.setInk(now.ink); letters?.setInk(now.ink, a ?? (hidden && !calm() ? { x: 0, y: 0 } : null)); curtain.setInk?.(now.ink);
     const ring = a && letters?.waves.at(-1); for (const f of crew) f.wet = ring ? Math.hypot(f.x - ring.x, f.y - f.torso * f.s * .4 - ring.y) / ring.far * SPREAD : 0; } from = null;   // the colour reaches each of them with the same ring as the wall
   inkTo.set(inkOn(now.cloth, now.ink)); clothTo.set(CLOTHS[now.cloth]); if (hidden || calm()) { CLOTH.value.copy(clothTo); for (const u of [INK, ...crew.map((f) => f.ink)]) u.value.copy(inkTo); }
@@ -71,22 +72,45 @@ function dress(f, name, at, i = 0, hang = false) {
   f.garment = new Pegged(name, { ink: f.ink, cloth: CLOTH, phase: i * 1.7 }, f, calm() ? null : at); f.garment.print(shown, words, f.who); if (back) f.garment.to = f.garment.yaw = Math.PI; else if (!hang) putOn(f, at && !calm() ? .6 : 0);
 }
 /** The pictures of somebody whom Clothsy has dressed in a piece (scripts/people.sh, or their own photo), or nothing. */
-const tries = new Map(); function tried(p, name) {
-  const w = p?.worn?.[name], key = p?.id + name, at = "/people/" + p?.id + "/" + name + "/"; if (!w) return null; if (!tries.has(key)) tries.set(key, Promise.all([...["clean.jpg", "parts.png", "cut.png"].map((f) => bitmap(w[f] ? URL.createObjectURL(w[f]) : at + f)), w.maps ?? fetch(at + "maps.json").then((r) => r.json())]).then(([photo, parts, cut, maps]) => ({ name, photo, parts, cut, maps, landmarks: w.landmarks }), () => null)); return tries.get(key);
+const personOf = (f) => people.find((p) => p.id === f.who.id), tries = new Map(); function tried(p, name) {
+  const w = p?.worn?.[name], key = p?.id + name, at = "/people/" + p?.id + "/" + name + "/"; if (!w) return null; if (!tries.has(key)) tries.set(key, Promise.all([...["clean.jpg", "parts.png", "cut.png"].map((f) => bitmap(w[f] ? URL.createObjectURL(w[f]) : at + f)), w.maps ?? fetch(at + "maps.json").then((r) => r.json()), bitmap(w["measured.jpg"] ? URL.createObjectURL(w["measured.jpg"]) : at + "measured.jpg").catch(() => null)]).then(([photo, parts, cut, maps, measured]) => ({ name, photo, parts, cut, maps, measured, landmarks: w.landmarks }), () => null)); return tries.get(key);
 }
 /** Where Clothsy has dressed them in this piece they wear it as soon as it has reached them, and the design is printed on the cloth in that picture. It shows the front only. */
 async function putOn(f, after = 0) {
-  const { garment: g } = f, w = await tried(people.find((p) => p.id === f.who.id), g?.name); if (!w) return; if (after) await wait(after); if (f.garment !== g || back || !crew.includes(f)) return;
-  const on = new Figure(new Worn(stage.gl, { ...w, ink: f.ink, cloth: CLOTH, sharp: W < 760 ? 1 : 1.5 }), w); Object.assign(on, { who: f.who, slot: f.slot, plain: f, ink: f.ink, wet: f.wet }); on.garment = new OnThem(g.name, on.print, on); on.garment.print(shown, words, on.who); on.place(f.at, true); if (after) on.thump(0, .8);
-  crew[crew.indexOf(f)] = on; scene.add(on.group); g.dispose(); f.garment = null; scene.remove(f.group); document.body.classList.add("worn");
+  const { garment: g } = f, w = await tried(personOf(f), g?.name); if (!w) return; if (after) await wait(after); if (f.garment !== g || back || !crew.includes(f)) return;
+  const on = swap(f, g.name, w); if (after) on.thump(0, .8); if (!telling && !cover && !picking) head();
 }
-function takeOff(on) { const f = on.plain; crew[crew.indexOf(on)] = f; f.slot = on.slot; scene.add(f.group); f.place(on.at, true); on.garment.dispose(); document.body.classList.toggle("worn", crew.some((c) => c.garment?.on)); return f; }
-const leave = (f) => { scene.remove(f.group); f.garment?.dispose(); (f.plain ?? f).print.dispose(); };
+function swap(f, name, w) {
+  // Clothsy gives the photo back in its own frame: then they stand on the very same spot.
+  const p = personOf(f), { before } = p.images, same = before.width === w.photo.width && before.height === w.photo.height, on = new Figure(new Worn(stage.gl, { ...w, ink: f.ink, cloth: CLOTH, sharp: W < 760 ? 1 : 1.5 }), same ? { landmarks: p.landmarksBefore ?? p.landmarks } : w); Object.assign(on, { who: f.who, slot: f.slot, plain: f, ink: f.ink, wet: f.wet }); on.garment = new OnThem(name, on.print, on); on.garment.print(shown, words, on.who); on.place(f.at, true);
+  crew[crew.indexOf(f)] = on; scene.add(on.group); f.garment?.dispose(); f.garment = null; scene.remove(f.group); document.body.classList.add("worn"); return on;
+}
+/** What everybody should see once: their own clothes, Clothsy's try-on in our marked piece, the marks lift off and leave a map of the cloth, the words land on it, the design soaks in. on: who wears Clothsy's picture; first: nobody has a design yet. */
+let telling = null; const BLANK = { ...NOTHING, wear: {} };
+async function tell(on, first = false) {
+  untell(); if (!on.length) return; const mine = telling = { on }, over = () => telling !== mine, tries = await Promise.all(on.map((f) => tried(personOf(f), f.garment.name))); if (over()) return;
+  const hem = (down) => Promise.all(on.map((f, i) => run(.85 + i * .13, (k) => { if (over()) return; const q = Math.min(1, Math.max(0, (k * (.85 + i * .13) - i * .13) / .85)), e = q * q * (3 - 2 * q), long = f.torso * f.s, y = f.y + long * (down ? 1.15 - 3.1 * e : -1.95 + 3.1 * e); f.pull.value.set(y, 1); f.under.pull.value.set(y, -1); })));
+  const print = (l, dry) => { for (const f of on) f.garment.print(l, words, f.who, { dry }); };
+  for (const f of on) { f.under = f.plain; f.under.place(f.at, true); f.pull.value.set(f.y - 1.95 * f.torso * f.s, 1); f.under.pull.value.set(f.pull.value.x, -1); scene.add(f.under.group); }
+  if (!first) { await hem(false); if (over()) return; } else for (const f of on) { f.pull.value.x = f.y + 9; f.under.pull.value.x = f.y + 9; }
+  print(BLANK, true); on.forEach((f, i) => { f.print.u.dyed.value = 0; if (tries[i].measured) f.marks = new Marks(f, tries[i]); }); await wait(first ? 1 : .5); if (over()) return;
+  head("Clothsy dresses them once."); on.forEach((f) => { const s = personOf(f).worn[f.garment.name].seconds; if (s) $('.tag[data-id="' + f.who.id + '"]').lastChild.textContent = "in " + Math.round(s) + " seconds"; }); await hem(true); await wait(1.5); if (over()) return;
+  head("The marks come off."); for (const f of on) if (f.marks) if (calm()) f.marks.group.visible = false; else f.marks.going = true; await wait(1.15); if (over()) return;
+  if (first && on.length < crew.length) { untell(); return show(look.now, shown); }   // the others get theirs behind the big cloth
+  head(); const bare = { ...look.now, pattern: null, place: "all" }, dye = (k) => { if (!over()) for (const f of on) { f.print.u.dyed.value = k; f.garment.stale = true; } };
+  run(.5, dye); if (first) put(false, bare); else print(bare, false); await wait(look.now.pattern ? 1.5 : .9); if (over()) return; if (first) put(); else print(look.now, false); await wait(.9); if (!over()) untell();
+}
+function untell() { if (!telling) return; const { on } = telling; telling = null; for (const f of on) bare(f); for (const b of document.querySelectorAll(".tag")) b.lastChild.textContent = PIECES[worn(look.now, b.dataset.id)]; if (!cover && !picking) head(); }
+const bare = (f) => { if (!f.under) return; if (f.under.group.parent) scene.remove(f.under.group); f.under.pull.value.set(0, 0); f.pull.value.set(0, 0); f.under = null; f.marks?.dispose(); f.marks = null; f.print.u.dyed.value = 1; f.garment.print(shown, words, f.who); };
+$("#again").addEventListener("click", () => { if (scroll > H * .4) scrollTo(0, 0); closeCloset(); tell(crew.filter((f) => f.garment?.on)); });
+function takeOff(on) { bare(on); const f = on.plain; crew[crew.indexOf(on)] = f; f.slot = on.slot; scene.add(f.group); f.place(on.at, true); on.garment.dispose(); document.body.classList.toggle("worn", crew.some((c) => c.garment?.on)); return f; }
+const leave = (f) => { bare(f); scene.remove(f.group); f.garment?.dispose(); (f.plain ?? f).print.dispose(); };
 let saving = 0; const save = () => { clearTimeout(saving); saving = setTimeout(() => history.replaceState(null, "", hashOf(look.now, crew.map((f) => f.who.id), group)), 500); };
 
 // ---- People ---------------------------------------------------------------------------------------------------
 async function adopt(p) { const get = (v) => bitmap(v instanceof Blob ? URL.createObjectURL(v) : v); if (p.before) { const [before, cutBefore] = await Promise.all([get(p.before), get(p.cutBefore)]); p.images = { before, cutBefore }; } return p; }
 function castAll() {
+  untell();
   people.forEach((p, i) => (p.number ??= [7, 10, 18, 23, 45, 77, 99][i % 7])); const line = lineUp(people, seats); for (const f of crew.splice(0)) leave(f);
   for (const [i, p] of line.entries()) if (p.images) seat(p, i); names();
 }
@@ -100,23 +124,23 @@ function arrive(p) { const slot = lineUp(people, seats).indexOf(p); if (slot < 0
 /** Everybody who is here now; more sample people wait on the bench, two at a time change places with two who stand. */
 const others = $("#others"), sinking = [], bench = () => people.filter((p) => p.sample).slice(seats), here = () => { const idle = new Set(bench()); return people.filter((p) => !idle.has(p)); }; let round = 0;
 others.addEventListener("click", async () => {
-  const idle = bench().slice(0, 2), line = people.filter((p) => p.sample); others.disabled = true; await Promise.all(idle.map((p) => p.images || adopt(p).then(() => { p.coming = false; }))); if (picking) closeCloset();
+  const idle = bench().slice(0, 2), line = people.filter((p) => p.sample); others.disabled = true; untell(); await Promise.all(idle.map((p) => p.images || adopt(p).then(() => { p.coming = false; }))); if (picking) closeCloset();
   idle.forEach((p, k) => { const gone = line[(round % 2 + 2 * k) % seats], a = people.indexOf(gone), b = people.indexOf(p); [people[a], people[b]] = [p, gone]; const i = crew.findIndex((f) => f.who.id === gone.id); if (i >= 0) { const [f] = crew.splice(i, 1); f.to.lift = -f.torso * f.s * 3; sinking.push(f); } }); round++;
   names(); layout(false); for (const f of crew) $("#who").children[f.slot].classList.add("on"); order?.update({ people: here(), look: look.now, group }); hangOrder(); await wait(calm() ? 0 : .22); idle.forEach(arrive); others.disabled = false;
 });
 function recast() { castAll(); layout(); for (const b of document.querySelectorAll(".tag")) b.classList.add("on"); hangOrder(); }
 $("#add").addEventListener("click", () => addPhoto());
-async function addPhoto() { const { openAddPhoto } = await import("./addphoto.js"), p = await openAddPhoto(); if (!p) return; if (p.before) await adopt(p); people.push(p); look.now = Object.freeze({ ...look.now, wear: Object.freeze({ ...look.now.wear, [p.id]: p.wear ?? "tshirt" }) }); await savePerson(p).catch(() => {}); order?.update({ people: here(), look: look.now, group }); recast(); }
+async function addPhoto() { const { openAddPhoto } = await import("./addphoto.js"), p = await openAddPhoto(); if (!p) return; if (p.before) await adopt(p); people.push(p); look.now = Object.freeze({ ...look.now, wear: Object.freeze({ ...look.now.wear, [p.id]: p.wear ?? "tshirt" }) }); await savePerson(p).catch(() => {}); order?.update({ people: here(), look: look.now, group }); recast(); if (p.worn) { await tried(p, p.wear); await wait(.3); tell(crew.filter((f) => f.who.id === p.id && f.garment?.on)); } }
 
 // ---- The rope with every piece: what does one of them wear? ----------------------------------------------------
 const closet = new Rope(scene), ropes = new Rope(scene), rope = new Line(scene); let picking = null, forAll = false;
 function openCloset(id) {
-  const p = people.find((x) => x.id === id); if (!p || !ready) return; picking = id; if (back) turn(false); if (closet.items.length !== Object.keys(kinds).length) { closet.clear(); for (const [i, name] of Object.keys(PIECES).filter((n) => kinds[n]).entries()) { const g = new Garment(name, { ...SHARED, phase: i * 2.1 }); g.print(look.now, words); closet.items.push(g); closet.group.add(g.group); } }
+  const p = people.find((x) => x.id === id); if (!p || !ready) return; untell(); picking = id; if (back) turn(false); if (closet.items.length !== Object.keys(kinds).length) { closet.clear(); for (const [i, name] of Object.keys(PIECES).filter((n) => kinds[n]).entries()) { const g = new Garment(name, { ...SHARED, phase: i * 2.1 }); g.print(look.now, words); closet.items.push(g); closet.group.add(g.group); } }
   const asks = "What does " + (p.name.length > 13 ? p.name.slice(0, 12) + "…" : p.name) + " wear?"; head(asks, asks); $("#closet").ariaLabel = asks; $("#pieces").replaceChildren(...closet.items.map((g) => { const b = make("button", { type: "button", className: "piece" }, make("span", { textContent: PIECES[g.name] })); b.dataset.piece = g.name; b.addEventListener("click", () => wear(g)); return b; })); pressed();
   document.body.classList.add("picking"); $("#closet").hidden = $("#closet").inert = false; layout(false); closet.show(true); if (calm()) closet.in = 1; $("#pieces [aria-pressed=true]")?.focus({ preventScroll: true });
 }
 const pressed = () => { for (const b of $("#pieces").children) b.ariaPressed = String(b.dataset.piece === worn(look.now, picking)); };
-function closeCloset() { if (!picking) return; const id = picking; picking = null; if (!cover) head(HEAD); closet.show(false); $("#closet").inert = true; if (calm()) $("#closet").hidden = true; document.body.classList.remove("picking"); layout(false); document.querySelector('.tag[data-id="' + id + '"]')?.focus({ preventScroll: true }); }
+function closeCloset() { if (!picking) return; const id = picking; picking = null; if (!cover) head(); closet.show(false); $("#closet").inert = true; if (calm()) $("#closet").hidden = true; document.body.classList.remove("picking"); layout(false); document.querySelector('.tag[data-id="' + id + '"]')?.focus({ preventScroll: true }); }
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 12), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); shadow.visible = false; shadow.renderOrder = 3; scene.add(shadow);
 { const P = shadow.geometry.attributes.position, c = new Float32Array(P.count * 4); for (let i = 0; i < P.count; i++) { const y = .5 - P.getY(i); c[i * 4 + 3] = .86 * THREE.MathUtils.smoothstep(y, .12, .5); } shadow.geometry.setAttribute("color", new THREE.BufferAttribute(c, 4)); }
 function wear(g) { const p = g.group.getWorldPosition(new THREE.Vector3()); origin = { x: p.x, y: p.y, z: p.z, inch: g.size }; g.up = .5; look.change({ wear: Object.fromEntries((forAll ? crew.map((f) => f.who.id) : [picking]).map((id) => [id, g.name])) }); pressed(); if (!forAll) { const id = picking; wait(.55).then(() => { if (picking === id) closeCloset(); }); } }
@@ -125,7 +149,7 @@ $("#done").addEventListener("click", closeCloset); $("#same").addEventListener("
 // ---- Layout ---------------------------------------------------------------------------------------------------
 const high = (el) => el.getBoundingClientRect().top + window.scrollY;
 function layout(now = true) {
-  W = root.clientWidth; H = innerHeight; const phone = W < 760; stage.view(W, H, sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 2 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
+  W = root.clientWidth; H = innerHeight; const phone = W < 760; stage.view(W, H, sections().map((s) => ({ top: s.offsetTop, height: s.offsetHeight })), Math.min(film ? 2 : sharpest, devicePixelRatio)); letters?.view({ w: W / 100, h: H / 100, phone, floors: stage.floors });
   const low = $("#top").offsetHeight - 140, tools = $("#tools"), top = high(tools) + tools.offsetHeight, shelf = high($("#shelf")) + (phone ? 14 : 0), label = phone ? 46 : 48, foot = shelf - label - (phone ? 27 : 22), slots = stands(Math.max(1, $("#who").children.length), W, top + 8, foot - 4);
   crew.forEach((f) => { const s = slots[f.slot], z = -.35 - s.back, mine = picking === f.who.id, k = picking ? (mine ? 1.05 : .95) : 1, a = stage.at(s.x, s.y, 0, z); f.place({ x: a.x, y: a.y, torso: s.torso * a.k * k, z, floor: stage.floors[0] }, now); const b = $("#who").children[f.slot], w = phone ? Math.min(96, W / slots.length - 11) : Math.min(180, s.torso * 1.3 + 30); for (const [key, v] of Object.entries({ x: s.x, y: s.back > .6 ? s.y + s.torso * .9 : foot + 4, w, tall: s.back > .6 ? 0 : foot - s.y + s.torso * .8 })) b.style.setProperty("--" + key, v + "px"); b.classList.toggle("tight", phone || w < 174); });
   const t = slots[0]?.torso ?? 100; others.style.setProperty("--y", top + (phone ? 6 : 14) + "px"); curtain.view({ rope: Math.min(...slots.map((s) => s.y)) - t * .19, foot: low - (phone ? 90 : 60), phone, torso: t, faces: slots.map((s) => s.x) });
@@ -138,7 +162,7 @@ function layout(now = true) {
 }
 /** The last stop: what everybody wears, on one rope above their names. */
 function hangOrder() {
-  if (!ready || !stage.stops || !order) return; const spots = order.spots(); if (!spots || !ready || !stage.stops) return; const z = -.3, at = (x, y) => stage.at(x, y, 1, z), keep = new Map(ropes.items.map((g) => [g.id, g])), rows = [...new Set(spots.map((s) => Math.round(s.y)))]; if (!spots.length) return ropes.clear();
+  if (!ready || !stage.stops || !order) return; const spots = order.spots(); if (!spots || !ready || !stage.stops) return; const z = -.3, at = (x, y) => stage.at(x, y, ORDER(), z), keep = new Map(ropes.items.map((g) => [g.id, g])), rows = [...new Set(spots.map((s) => Math.round(s.y)))]; if (!spots.length) return ropes.clear();
   // The cards leave room above themselves for the longest piece: 43 inches and the pegs.
   const phone = W < 760, room = parseFloat(getComputedStyle($("#order li")).paddingTop), px = Math.min(room / 47, (Math.min(W, 1500) / Math.max(1, spots.filter((s) => Math.round(s.y) === rows[0]).length)) / 32), l = at(-W * .08, 0).x, r = at(W * 1.08, 0).x; ropes.span(rows.map((y) => ({ left: l, right: r, y: at(0, y - room + 2.6 * px).y, sag: .13 })), z, phone ? .02 : .034); ropes.in = ropes.to = 1; ropes.group.visible = true; ropes.wide = W / 100; ropes.z = z;
   ropes.items = spots.map((s, i) => { const name = worn(shown, s.id), p = people.find((x) => x.id === s.id), was = keep.get(s.id); let g = was; if (was?.name !== name) { was?.dispose(); g = new Garment(name, { ...SHARED, phase: i * 1.3 }); g.id = s.id; } keep.delete(s.id); g.print(shown, words, p); const a = at(s.x, s.y); ropes.hang(g, a.x, rows.indexOf(Math.round(s.y)), px * a.k * (1 + .035 * (Math.max(0, SIZES.indexOf(p?.size ?? "M")) - 2)), i); return g; }); for (const g of keep.values()) g.dispose();
@@ -149,11 +173,12 @@ const SHIRT = "M11 3 4 6.5 1.5 13l4.5 2 1.5-2.5V27h17V12.5L26 15l4.5-2L28 6.5 21
 const radio = (into, name, value, label, on, inner, pick) => { const i = make("input", { type: "radio", name, value, checked: on, ariaLabel: label }), l = make("label", { className: "pick", title: label }, i, inner); i.addEventListener("change", () => pick(value, l)); into.append(l); return i; }, svg = (d) => { const t = document.createElement("template"); t.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true">' + d.map(([p, c]) => '<path class="' + c + '" d="' + p + '"/>').join("") + "</svg>"; return t.content.firstChild; };
 const middle = (el) => { const b = el.getBoundingClientRect(), a = stage.at(b.left + b.width / 2, b.top + b.height / 2, 0, 0); return { x: a.x, y: a.y - scroll / 100 }; };
 const PINKED = (() => { const n = 11, p = []; for (const [f] of [[(k) => [k, 0]], [(k) => [1, k]], [(k) => [1 - k, 1]], [(k) => [0, 1 - k]]]) for (let i = 0; i < n; i++) { p.push(f(i / n)); const [x, y] = f((i + .5) / n); p.push([x + (.5 - x) * (x === 0 || x === 1 ? .1 : 0), y + (.5 - y) * (y === 0 || y === 1 ? .1 : 0)]); } return "polygon(" + p.map(([a, b]) => (a * 100).toFixed(1) + "% " + (b * 100).toFixed(1) + "%").join(",") + ")"; })(), inches = () => ({ cloth: CLOTHS[look.now.cloth], ink: inkOn(look.now.cloth, look.now.ink) });
+const FEW = ["booti", "ajrakh", "bandhani", "blooms", "spiral", "checker", "leopard", "ikat"];   // what lies on the counter at first
 function build() {
   for (const [name, hex] of Object.entries(INKS)) radio($("#inks"), "ink", hex, name + " ink", false, Object.assign(make("span"), { style: "--c:" + hex }), (v, l) => { from = middle(l); look.change({ ink: v }); });
   for (const [name, hex] of Object.entries(CLOTHS)) { const s = svg([[SHIRT, ""]]); s.style.setProperty("--c", hex); radio($("#cloths"), "cloth", name, name + " cloth", false, s, (v) => look.change({ cloth: v })); }
   for (const [k, f] of Object.entries(FACES)) radio($("#faces"), "face", k, f.name + " letters", false, Object.assign(make("span", { textContent: "Aa" }), { style: "font-family:'" + f.css + "';font-weight:" + f.weight }), (v) => look.change({ face: v }));
-  $("#shelf").style.setProperty("--pinked", PINKED); $("#shelf").append(...IDS.map((id, i) => { const c = make("canvas", { width: 116, height: 116 }), b = make("button", { type: "button", className: "swatch", ariaLabel: designOf(id).name }, c); b.dataset.id = id; b.dataset.name = designOf(id).name; b.style.setProperty("--r", ((i * 37 % 11) - 5) * .5 + "deg"); b.addEventListener("click", () => design(id)); for (const e of ["pointerenter", "focus"]) b.addEventListener(e, () => { if (look.now.pattern === id) ask(true); }); return b; }), yours, draw); for (const b of [yours, draw]) { b.style.setProperty("--r", b === yours ? "-1.5deg" : "2deg"); b.addEventListener("pointerenter", () => { if (b.ariaPressed === "true") ask(true); }); }
+  $("#shelf").style.setProperty("--pinked", PINKED); $("#shelf").append(...[...FEW, ...IDS.filter((id) => !FEW.includes(id))].map((id, i) => { const c = make("canvas", { width: 116, height: 116 }), b = make("button", { type: "button", className: "swatch", ariaLabel: designOf(id).name }, c); b.dataset.id = id; b.dataset.name = designOf(id).name; b.style.setProperty("--r", ((i * 37 % 11) - 5) * .5 + "deg"); b.addEventListener("click", () => design(id)); for (const e of ["pointerenter", "focus"]) b.addEventListener(e, () => { if (look.now.pattern === id) ask(true); }); return b; }), yours, draw, more); for (const b of [yours, draw]) { b.style.setProperty("--r", b === yours ? "-1.5deg" : "2deg"); b.addEventListener("pointerenter", () => { if (b.ariaPressed === "true") ask(true); }); }
   $("#where").append(...Object.entries(PLACES).map(([k, name]) => { const b = make("button", { type: "button" }, svg([[DYED[k], "dyed"], [SHIRT, ""]]), name); b.dataset.place = k; b.addEventListener("click", () => { look.change({ place: k }); if (back !== (k === "back")) turn(k === "back"); }); return b; }));
 }
 function design(id) { asking = true; const now = look.now.pattern === id ? null : id; trying = true; look.change({ pattern: now, place: now ? homeOf(id, repeats(id)) : "all" }); trying = false; if (back && id !== "number") turn(false); }
@@ -166,12 +191,14 @@ yours.addEventListener("click", () => (mine.picture && !(look.now.pattern === "o
 draw.addEventListener("click", async () => { closeCloset(); document.body.classList.add("drawing"); let was = 0; await openPad({ into: $("#top"), colours: inches, on: (d, first) => { if (first || look.now.pattern !== "own" || ownKind !== "drawing") useOwn(d); else { redrawOwn(); clearTimeout(was); was = setTimeout(redye, 200); } } }); document.body.classList.remove("drawing"); redye(); draw.focus({ preventScroll: true }); });
 const tip = (b, text) => { const was = b.dataset.name; b.dataset.name = text; b.classList.add("tell"); setTimeout(() => { b.dataset.name = was; b.classList.remove("tell"); }, 2600); };
 function redye() { const { ink, cloth } = inches(); for (const [b, kind] of [[yours, "picture"], [draw, "drawing"]]) if (ownKind === kind) { if (b.firstChild.tagName !== "CANVAS") b.replaceChildren(make("canvas", { width: 116, height: 116 })); swatch(b.firstChild, "own", ink, cloth); } }
+const more = make("button", { type: "button", className: "swatch", ariaLabel: "More designs, your own picture, or draw one" }, make("i", { textContent: "More" })); more.style.setProperty("--r", "1.5deg");
 let dyedAs = "";
 function controls() {
   const n = look.now; root.style.setProperty("--ink", n.ink); for (const [name, v] of [["ink", n.ink], ["cloth", n.cloth], ["face", n.face]]) for (const i of document.querySelectorAll('input[name="' + name + '"]')) i.checked = i.value === v;
-  for (const b of $("#shelf").children) b.ariaPressed = String(b.dataset.id ? b.dataset.id === n.pattern : n.pattern === "own" && ownKind === (b === yours ? "picture" : "drawing")); for (const b of $("#where").children) { b.ariaPressed = String(b.dataset.place === n.place); b.hidden = b.dataset.place === "all" && Boolean(n.pattern) && !repeats(n.pattern); } if (tidy(input.value) !== n.text) input.value = n.text; $("#undo").disabled = !look.past.length;
+  for (const b of $("#shelf").children) if (b !== more) b.ariaPressed = String(b.dataset.id ? b.dataset.id === n.pattern : n.pattern === "own" && ownKind === (b === yours ? "picture" : "drawing")); for (const b of $("#where").children) { b.ariaPressed = String(b.dataset.place === n.place); b.hidden = b.dataset.place === "all" && Boolean(n.pattern) && !repeats(n.pattern); } if (tidy(input.value) !== n.text) input.value = n.text; $("#undo").disabled = !look.past.length;
   const as = n.ink + n.cloth; if (as !== dyedAs) { dyedAs = as; const { ink, cloth } = inches(); for (const b of $("#shelf").children) if (b.dataset.id) swatch(b.firstChild, b.dataset.id, ink, cloth); } redye(); placeWhere(); fitWords();
 }
+more.addEventListener("click", () => { $("#shelf").classList.remove("few"); more.remove(); $("#shelf").children[FEW.length].focus({ preventScroll: true }); placeWhere(); });
 /** Long words get smaller in their field before they are cut off. */
 const pen = make("canvas").getContext("2d");
 function fitWords() { input.style.fontSize = ""; const k = input.clientWidth * .95 / input.scrollWidth; if (input.scrollWidth > input.clientWidth) input.style.fontSize = Math.max(.62, k) * parseFloat(getComputedStyle(input).fontSize) + "px"; pen.font = getComputedStyle(input).font; input.parentNode.style.setProperty("--end", Math.min(input.clientWidth, pen.measureText(input.value || input.placeholder).width * .99 + 3) + "px"); }
@@ -180,13 +207,14 @@ let asking = false; const ask = (on) => { if (asking !== on) { asking = on; plac
 addEventListener("pointerdown", (e) => { if (!below(e)) ask(false); }); addEventListener("focusin", (e) => { if (!below(e)) ask(false); }); addEventListener("pointermove", (e) => { if (asking && e.pointerType === "mouse" && e.clientY < $("#where").getBoundingClientRect().top - 70) ask(false); }, { passive: true });
 function placeWhere() { const b = $('#shelf [aria-pressed="true"]'), w = $("#where"); w.hidden = !b || !asking; if (w.hidden) { for (const t of document.querySelectorAll(".tag.under")) t.classList.remove("under"); return; } const r = b.getBoundingClientRect(), half = w.offsetWidth / 2, x = r.left + r.width / 2, at = Math.min(W - half - 10, Math.max(half + 10, x)); w.style.setProperty("--x", at + "px"); w.style.setProperty("--y", high($("#shelf")) - (W < 760 ? 46 : 24) + "px"); w.style.setProperty("--nub", x - at + "px"); for (const t of document.querySelectorAll(".tag")) { const b = t.getBoundingClientRect(); t.classList.toggle("under", at - half < b.right && at + half > b.left); } }
 function turn(round, delay = 0) {
+  untell();
   // Clothsy's picture has no back, so for that the piece comes down onto its pegs once more.
   if (round) [...crew].forEach((f, i) => { if (f.garment?.on) dress(f, f.garment.name, { x: f.x, y: H / 200 + 2, z: 2, inch: f.torso * f.s / 20.5 }, i, true); }); else for (const f of crew) if (f.garment) putOn(f, delay + .9);
   back = round; $("#turn").ariaPressed = String(round); crew.forEach((f, i) => wait(calm() ? 0 : delay + i * .07).then(() => { f.garment?.turn(back); if (calm() && f.garment) f.garment.yaw = f.garment.to; })); }
 $("#turn").addEventListener("click", () => turn(!back)); $("#undo").addEventListener("click", undo); function undo() { look.undo(); }
 let last = -1; $("#surprise").addEventListener("click", () => {
-  closeCloset(); let i; do i = Math.floor(Math.random() * LOOKS.length); while (i === last); last = i; const { wear: line, ...l } = LOOKS[i], have = line.filter((n) => kinds[n]); if (back) turn(false);
-  look.change({ ...l, face: Object.keys(FACES)[i % 3], ...(typed ? {} : { text: LINES[(LINES.indexOf(look.now.text) + 1) % LINES.length] }), wear: Object.fromEntries(crew.map((f, k) => [f.who.id, have[k % have.length]])) }); $("#said").textContent = designOf(l.pattern).name + ", on everybody.";
+  closeCloset(); const on = crew.some((f) => f.garment?.on); let i; do i = Math.floor(Math.random() * LOOKS.length); while (i === last || on && LOOKS[i].place === "back"); last = i; const { wear: line, ...l } = LOOKS[i], have = line.filter((n) => kinds[n]); if (back) turn(false);
+  look.change({ ...l, face: Object.keys(FACES)[i % 3], ...(typed ? {} : { text: LINES[(LINES.indexOf(look.now.text) + 1) % LINES.length] }), wear: Object.fromEntries(crew.map((f, k) => [f.who.id, f.garment?.on ? f.garment.name : have[k % have.length]])) }); $("#said").textContent = designOf(l.pattern).name + ", on everybody.";
 });
 // Words that nobody typed by hand are picked as a whole, so that typing replaces them. The click itself would undo that, so it comes after; a key that is faster than that replaces them too.
 let typed = false, fresh = false; input.addEventListener("input", (e) => { if (fresh && e.data) input.value = e.data; fresh = false; typed = true; if (back) turn(false); look.change({ text: tidy(input.value) }, "text"); }); input.addEventListener("focus", () => { fresh = !typed; setTimeout(() => { if (fresh) input.select(); fresh = false; }); });
@@ -205,12 +233,12 @@ async function picture() { const y = scroll, ratio = stage.gl.getPixelRatio(); s
 // ---- The clock ------------------------------------------------------------------------------------------------
 const far = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) > .002;
 function tick(dt) {
-  clock += dt; for (let i = later.length - 1; i >= 0; i--) if (later[i][0] <= clock) later.splice(i, 1)[0][1](); scroll = window.scrollY; stage.step(dt, scroll); const t = calm() ? 0 : clock, k = 1 - Math.exp(-dt * 7); INK.value.lerp(inkTo, k); CLOTH.value.lerp(clothTo, k);
-  const top = scroll < stage.stops[0].top + stage.stops[0].height; for (const f of crew) { if ((f.wet -= dt) <= 0) f.ink.value.lerp(inkTo, 1 - Math.exp(-dt * 16)); f.group.visible = top; if (top) { f.step(dt, t); f.garment?.step(dt, t); } }
+  clock += dt; for (let i = later.length - 1; i >= 0; i--) if (later[i][0] <= clock) later.splice(i, 1)[0][1](); for (const r of runs.slice()) { r.fn(Math.min(1, (r.t += dt) / (r.s || dt))); if (r.t >= r.s) { runs.splice(runs.indexOf(r), 1); r.done(); } } scroll = window.scrollY; stage.step(dt, scroll); const t = calm() ? 0 : clock, k = 1 - Math.exp(-dt * 7); INK.value.lerp(inkTo, k); CLOTH.value.lerp(clothTo, k);
+  const top = scroll < stage.stops[0].top + stage.stops[0].height; for (const f of crew) { if ((f.wet -= dt) <= 0) f.ink.value.lerp(inkTo, 1 - Math.exp(-dt * 16)); f.group.visible = top; if (top) { f.step(dt, t); f.garment?.step(dt, t); if (f.under) { if (f.under.at !== f.at) f.under.place(f.at, true); f.under.group.visible = true; f.under.step(dt, t); } if (f.marks && !f.marks.step(dt)) f.marks.group.visible = false; } }
   for (let i = sinking.length - 1; i >= 0; i--) { const f = sinking[i]; f.step(dt, t); f.garment?.step(dt, t); if (calm() || f.lift < -f.torso * f.s * 2.6) { sinking.splice(i, 1); leave(f); } }
   for (let i = falling.length - 1; i >= 0; i--) if (!falling[i].fall(dt, stage.floors[0] - 2)) falling.splice(i, 1)[0].dispose();
-  for (const g of closet.items) if (g.up) g.up = g.up < .004 ? 0 : g.up * Math.exp(-dt * 9); closet.step(dt, t, { width: closet.wide, z: closet.z }); shadow.visible = closet.group.visible; if (!$("#closet").hidden) { if (!closet.group.visible) $("#closet").hidden = true; $("#pieces").style.translate = (1 - closet.in) * closet.wide * 1.15 / closet.k + "px"; } shadow.material.opacity = Math.min(1, Math.max(0, closet.in)); if (ropes.items.length) { ropes.group.visible = scroll > stage.stops[1].top - H; ropes.step(dt, t, { width: ropes.wide, z: ropes.z }); }
-  if (top) { const on = crew.filter((f) => f.garment), line = on.map((f) => f.garment.ends()).sort((a, b) => a[0].x - b[0].x), far = W / 200 * 1.12; rope.group.visible = on.length > 0; if (on.length) rope.step([...line, [{ ...line.at(-1)[1], x: far, y: line.at(-1)[1].y + .12 }]].map((e, i) => [i ? line[i - 1][1] : { ...e[0], x: -far, y: e[0].y + .12 }, e[0]]), W < 760 ? .017 : .026, t); } else rope.group.visible = false;
+  for (const g of closet.items) if (g.up) g.up = g.up < .004 ? 0 : g.up * Math.exp(-dt * 9); closet.step(dt, t, { width: closet.wide, z: closet.z }); shadow.visible = closet.group.visible; if (!$("#closet").hidden) { if (!closet.group.visible) $("#closet").hidden = true; $("#pieces").style.translate = (1 - closet.in) * closet.wide * 1.15 / closet.k + "px"; } shadow.material.opacity = Math.min(1, Math.max(0, closet.in)); if (ropes.items.length) { ropes.group.visible = scroll > stage.stops[ORDER()].top - H; ropes.step(dt, t, { width: ropes.wide, z: ropes.z }); }
+  if (top) { const on = crew.filter((f) => f.garment), line = on.map((f) => f.garment.ends()).sort((a, b) => a[0].x - b[0].x), far = W / 200 * 1.12; rope.group.visible = on.some((f) => !f.garment.on); if (rope.group.visible) rope.step([...line, [{ ...line.at(-1)[1], x: far, y: line.at(-1)[1].y + .12 }]].map((e, i) => [i ? line[i - 1][1] : { ...e[0], x: -far, y: e[0].y + .12 }, e[0]]), W < 760 ? .017 : .026, t); } else rope.group.visible = false;
   letters?.step(dt, stage.y); const moved = words.step(dt) || far(CLOTH.value, clothTo); if (top) for (const f of crew) f.garment?.draw?.(moved || far(f.ink.value, inkTo)); curtain.step(dt); stage.render();
 }
 /** The slowest line counts: the letters are there at once, then the people one by one; the big cloth goes up in front of them and hides how long their clothes take. */
@@ -221,11 +249,13 @@ async function start() {
   await loadFaces({ iron: FACES.iron, [FIRST.face ?? "iron"]: FACES[FIRST.face ?? "iron"] }); letters = new Letters({ scene, ink: NOTHING.ink }); castAll();
   order = orderView($("#order"), { people: here(), look: look.now, group, onGroup: (g) => { group = g; save(); }, onWear: (id, piece) => look.change({ wear: { [id]: piece } }), picture, files: (progress) => import("./print-file.js").then(({ printFile }) => printFile({ look: look.now, people: here(), heads: Object.fromEntries(Object.entries(kinds).map(([n, v]) => [n, v.head])), own: designOf("own"), progress })),
     onPeople: (list) => { const idle = bench(); seats = Math.min(4, list.filter((p) => p.sample).length); for (const p of people) if (!p.sample && !list.some((x) => x.id === p.id)) forgetPerson(p.id).catch(() => {}); const faces = () => people.map((p) => p.id + p.name).join(); const was = faces(); people.splice(0, people.length, ...list.map((p) => Object.assign(people.find((x) => x.id === p.id) ?? {}, p)), ...idle); for (const p of people) if (!p.sample) savePerson(p).catch(() => {}); if (faces() !== was) recast(); else hangOrder(); } });
-  layout(); addEventListener("resize", () => layout()); new ResizeObserver(() => { if (stage.stops?.some((s, i) => s.height !== sections[i].offsetHeight)) layout(); }).observe($("main")); await stage.gl.compileAsync(scene, stage.camera); weak = !film && cost() > 150; if (!film) requestAnimationFrame(loop);
+  layout(); addEventListener("resize", () => layout()); new ResizeObserver(() => { if (stage.stops?.some((s, i) => s.height !== sections()[i]?.offsetHeight)) layout(); }).observe($("main")); await stage.gl.compileAsync(scene, stage.camera); weak = !film && cost() > 150; if (!film) requestAnimationFrame(loop);
   const came = Promise.all(samples.slice(0, seats).map((p) => adopt(p).then(() => { p.coming = false; if (people.includes(p)) arrive(p); }, () => { p.coming = false; recast(); }))), first = new Set(["tshirt", ...Object.values(look.now.wear)]); if (first.has("nehru")) first.add("kurta");
   clothes = came.then(() => Promise.all([loadClothes("/clothes/", [...first]), font(look.now.face), ...lineUp(people, seats).map((p) => tried(p, worn(look.now, p.id)))])).then(() => { ready = true; document.body.classList.add("ready"); }); await came;
-  // Everybody stands there in their own clothes for a moment.
-  if (!calm()) await wait(1); await show(look.now, shown); await loadClothes("/clothes/"); if (picking) openCloset(picking); for (const p of bench()) await adopt(p).then(() => { p.coming = false; }, () => {});
+  // Whoever Clothsy has dressed shows how; without that everybody stands there in their own clothes for a moment.
+  if (crew.some((f) => personOf(f).worn)) await clothes;
+  for (const f of [...crew]) { const name = worn(look.now, f.who.id), w = await tried(personOf(f), name); if (w && crew.includes(f) && !f.garment) swap(f, name, w); }
+  const on = crew.filter((f) => f.garment?.on); if (on.length && !calm()) await tell(on, true); else { if (!calm()) await wait(1); await show(look.now, shown); } await loadClothes("/clothes/"); if (picking) openCloset(picking); for (const p of bench()) await adopt(p).then(() => { p.coming = false; }, () => {});
 }
 /** How many ms one picture takes here. Without a graphics chip it can be a second: then nothing falls or flies, it is simply there. */
 function cost() { const x = stage.gl.getContext(), draw = () => { stage.render(); x.readPixels(0, 0, 1, 1, x.RGBA, x.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now(); }, t = draw(); return draw() - t; }

@@ -21,7 +21,7 @@ vec3 L(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.
 // The light on the white cloth, laid on another colour. Folds in white cloth light each other, in dark cloth they do not: there the shade is deeper, and the fuzz catches a little light.
 vec3 lit(vec3 c, vec2 q){ vec3 s = min(L(texture(seen, q).rgb) / white, 1.12); float l = dot(c, vec3(.2126, .7152, .0722)), g = dot(s, vec3(.3333)); float k = 1. - sqrt(l); return min(c * pow(s, vec3(1. + k)) * (1. + .2 * k) + .004 * k * g * g * g, 1.); }
 vec2 inBox(){ return (vAt * size - box.xy) / box.zw; }`;
-const BACK = HEAD + `void main(){ vec4 p = texture(photo, vAt); vec3 c = L(p.rgb); float whole = p.a * texture(cut, vAt).r; vec2 q = inBox(); if (q == clamp(q, 0., 1.)) { vec4 s = texture(seen, q); c = mix(c, dyed > .5 ? lit(cloth, q) : L(s.rgb), s.a); } o = vec4(c * whole, whole); }`;
+const BACK = HEAD + `void main(){ vec4 p = texture(photo, vAt); vec3 c = L(p.rgb); float whole = p.a * texture(cut, vAt).r; vec2 q = inBox(); if (q == clamp(q, 0., 1.)) { vec4 s = texture(seen, q); c = mix(c, mix(L(s.rgb), lit(cloth, q), dyed), s.a); } o = vec4(c * whole, whole); }`;
 // The dye follows clothes.js line by line: noise, drink, placed, and which design lies over which.
 const DYE = HEAD + `uniform sampler2D repeatMap, chestMap, sleeveMap, borderMap, repeatWas, borderWas; uniform vec3 on, was; uniform vec4 wets, wasSize; uniform vec2 repeatSize, borderSize, hems; uniform vec4 chestAt, sleeveAt; uniform float soak, only, borderOn, sleevePart;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

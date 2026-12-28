@@ -14,7 +14,7 @@
 <header>
   <a class="logo" href="#top">Type It On</a>
   <p id="about">Your words on everybody’s clothes</p>
-  <p id="credit">Sample pictures made with AI<span>, dressed by Clothsy: AI-generated try-on</span></p>
+  <p id="credit">Sample pictures made with AI<span>, <button type="button" id="again" title="Show it again">dressed by Clothsy</button>: AI-generated try-on</span></p>
   <nav aria-label="On this page"><button type="button" id="others" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span><i>&nbsp;more people</i></button><button type="button" id="add">Add yourself</button><a href="#order">Names and sizes</a></nav>
 </header>
 <main>
@@ -35,13 +35,13 @@
       <div id="dressing"><button type="button" id="same" aria-pressed="false">Same for everybody</button><button type="button" id="done">Done</button></div>
     </div>
     <div id="who"></div>
-    <div id="shelf" role="group" aria-label="Designs"></div>
+    <div id="shelf" class="few" role="group" aria-label="Designs"></div>
     <div id="where" role="group" aria-label="Where the design goes" hidden></div>
     <div id="closet" role="group" hidden><div id="pieces"></div></div>
     <p id="said" class="skip" role="status"></p>
   </section>
-  <section id="order"></section>
   <section id="check" aria-labelledby="h-check" hidden></section>
+  <section id="order"></section>
 </main>
 <footer>
   <p>Made for HackTheFashion Global'26 with the Clothsy try-on API. Sample pictures made with AI.</p>

@@ -28,6 +28,8 @@ for piece in fit.GARMENTS:
     cv2.imwrite(b + '/parts.png', parts)
     json.dump({p: {**m, 'pts': np.round(m['pts'], 1).tolist()} for p, m in maps.items()}, open(b + '/maps.json', 'w'), separators=(',', ':'))
     person.setdefault('worn', {})[piece] = {'landmarks': json.load(open(a + '/look.json'))['landmarks'], 'points': numbers['points'], 'heldOutPx': numbers['heldOutPx']}
+    if os.path.exists(a + '/seconds'):       # how long Clothsy took
+        person['worn'][piece]['seconds'] = float(open(a + '/seconds').read())
     print(who, piece, numbers)
 with open(out + '/person.json', 'w') as f:
     json.dump(person, f, separators=(',', ':'))

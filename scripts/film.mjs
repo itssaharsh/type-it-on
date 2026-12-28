@@ -32,8 +32,9 @@ const spot = (sel, x, y) => p.locator(sel).boundingBox().then((r) => [r.x + r.wi
 const scene = async (name, run) => { if (want.has(name)) { console.log(name, "from", (n / FPS).toFixed(2)); await run(); } }, look = () => p.evaluate(() => tio.look.now), swatch = (id) => '.swatch[data-id="' + id + '"]';
 
 // Everybody in their own clothes; the cloth; dressed.
-await scene("open", async () => { hand.off = true; await hold(4.2); }); if (!want.has("open")) { hand.off = true; await p.evaluate(async () => { for (let i = 0; i < 1800; i++) { tio.stage.blind = true; tio.tick(1 / 60); for (let k = 0; k < 6; k++) await null; if (i > 200 && tio.curtain.state === "off" && !document.body.matches(".covered") && tio.crew.every((f) => f.garment)) break; } }); await p.clock.runFor(100); }
+await scene("open", async () => { hand.off = true; await hold(await p.evaluate(() => tio.people.some((x) => x.worn)) ? 10 : 4.2); }); if (!want.has("open")) { hand.off = true; await p.evaluate(async () => { for (let i = 0; i < 1800; i++) { tio.stage.blind = true; tio.tick(1 / 60); for (let k = 0; k < 6; k++) await null; if (i > 200 && tio.curtain.state === "off" && !document.body.matches(".covered") && tio.crew.every((f) => f.garment)) break; } }); await p.clock.runFor(100); }
 hand.off = false;
+await scene("again", async () => { await click("#again", .6); await hold(8); });
 await scene("words", async () => { await click("#text", .7, -60); await p.keyboard.press("Control+A"); await hold(.2); await type("Here for the cake", 13); await hold(1.3); });
 await scene("cloth", async () => { await click(swatch("ajrakh"), .7); await hold(2.1); await click(swatch("blooms"), .5); await hold(2); });
 await scene("places", async () => { await click('#inks label[title="blue ink"]', .6); await hold(1.1); await click(swatch("checker"), .6); await hold(1.9); await click('#where [data-place="sleeve"]', .5); await hold(1.3); await click('#where [data-place="hem"]', .4); await hold(1.2); });

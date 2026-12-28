@@ -199,10 +199,10 @@ export function openAddPhoto({ name = "" } = {}) {
       standIn(me, picture, seen);
       const { maps, parts, fit, clean } = await call("/api/fit", { image: await dataUrl(blob), mask: await dataUrl(await maskPng(seen.clothes, seen.w, seen.h)), garment: piece });
       const found = blobOf(parts); withPiece(seen.person, await createImageBitmap(found), seen.w, seen.h);
-      const cut = await maskPng(seen.person, seen.w, seen.h), plain = await trim(await createImageBitmap(blobOf(clean)), await createImageBitmap(cut)), sheet = canvas(seen.w, seen.h); sheet.getContext("2d").drawImage(plain, 0, 0);
+      const cut = await maskPng(seen.person, seen.w, seen.h), edged = await createImageBitmap(cut), plain = await trim(await createImageBitmap(blobOf(clean)), edged), jpeg = (im) => { const c = canvas(seen.w, seen.h); c.getContext("2d").drawImage(im, 0, 0); return new Promise((k) => c.toBlob(k, "image/jpeg", .94)); };
       person = {
         id: crypto.randomUUID(), name, size, wear: piece, photo: [seen.w, seen.h], ...(await before(shot)), tryonSeconds: shot.seconds, agreed: shot.agreed,
-        worn: { [piece]: { "clean.jpg": await new Promise((k) => sheet.toBlob(k, "image/jpeg", .94)), "parts.png": found, "cut.png": cut, maps, landmarks: seen.landmarks, points: fit.points } },
+        worn: { [piece]: { "clean.jpg": await jpeg(plain), "measured.jpg": await jpeg(await trim(picture, edged)), seconds: shot.seconds, "parts.png": found, "cut.png": cut, maps, landmarks: seen.landmarks, points: fit.points } },
       };
       if (off.signal.aborted) return;
       standIn(me, plain, seen);

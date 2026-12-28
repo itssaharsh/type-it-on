@@ -1,9 +1,10 @@
 // A person standing in the heap like a cut-out from a photo.
 import * as THREE from "three";
 
-const VERT = `varying vec2 vAt; void main(){ vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-const FRAG = `uniform sampler2D team; varying vec2 vAt;
-void main(){ vec4 c = texture2D(team, vAt); if (c.a < .004) discard;
+const VERT = `varying vec2 vAt, vWorld; void main(){ vAt = uv; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xy; gl_Position = projectionMatrix * viewMatrix * w; }`;
+// pull: a hem at that height in the world; the picture is seen above it (1), below it (-1), or whole (0).
+const FRAG = `uniform sampler2D team; uniform vec2 pull; varying vec2 vAt, vWorld;
+void main(){ vec4 c = texture2D(team, vAt); if (pull.y != 0.) { float d = (vWorld.y - pull.x) * pull.y; if (d < 0.) discard; if (pull.y > 0.) c.rgb *= mix(.45, 1., smoothstep(0., .1, d)); } if (c.a < .004) discard;
   c.rgb = mix(12.92 * c.rgb / c.a, 1.055 * pow(max(c.rgb / c.a, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c.rgb / c.a)); gl_FragColor = vec4(c.rgb * c.a, c.a); }`;
 const spring = (o, k, dt, stiff, damp) => { o[k + "V"] = (o[k + "V"] ?? 0) + ((o.to[k] - o[k]) * stiff - (o[k + "V"] ?? 0) * damp) * dt; o[k] += o[k + "V"] * dt; };
 
@@ -11,7 +12,7 @@ export class Figure {
   /** print: a PersonPrint or Worn; landmarks: shoulders and hips in photo pixels, so that people from different photos stand as tall as each other. */
   constructor(print, { landmarks }) {
     const { w, h } = print, geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
-    this.print = print; const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { team: { value: print.texture } } });
+    this.print = print; this.pull = { value: new THREE.Vector2() }; const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { team: { value: print.texture }, pull: this.pull } });
     const body = new THREE.Mesh(geo, material); body.castShadow = true; body.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: print.texture, alphaTest: .5 }); body.renderOrder = 1;
     // The shadows of letters that fly past or lie in front.
     const shade = new THREE.Mesh(geo, new THREE.ShadowMaterial({ color: "#2a0a18", opacity: .38, depthWrite: false })); shade.receiveShadow = true; shade.position.z = 2; shade.renderOrder = 2;
