@@ -1,6 +1,6 @@
 // node scripts/fake-clothsy.mjs [port]: stands in for the try-on service, so that tests cost no credit.
 // It answers with a try-on in the same marked piece that is there already (people/ID/PIECE/measured.jpg). Use: CLOTHSY_BASE=http://127.0.0.1:8499 CLOTHSY_API_KEY=fake LIVE=on node scripts/dev.mjs
-// SECONDS_EACH: how long a try-on takes (4). CREDITS (13). ANSWER: ok, reject (two people in the photo) or fail.
+// SECONDS_EACH: how long a try-on takes (4). CREDITS (13). ANSWER: ok, reject (two people in the photo), fail or lose (a start, but no such try-on afterwards).
 import http from "node:http";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
@@ -26,7 +26,7 @@ http.createServer(async (req, res) => {
     return send(202, { id: jobs.get(key).id, status: "pending" });
   }
   const job = [...jobs.values()].find((j) => path === "/tryons/" + j.id);
-  if (!job) return send(404, { message: "Not found" });
+  if (!job || ANSWER === "lose") return send(404, { message: "Not found" });
   if (Date.now() < job.ready) return send(200, { id: job.id, status: "pending" });
   send(200, ANSWER === "fail" ? { id: job.id, status: "failed" } : { id: job.id, status: "success", resultUrl: `http://127.0.0.1:${port}/${job.kind}.jpg` });
 }).listen(port, "127.0.0.1", () => console.log(`fake Clothsy on http://127.0.0.1:${port}`));

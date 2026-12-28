@@ -25,7 +25,8 @@ test.before(async () => {
     if (req.url === '/api/v1/images') return send(201, { id: 'img_1' });
     if (req.url === '/api/v1/tryons' && lose) { credits--; lose = false; }
     if (req.url === '/api/v1/tryons') return send(...(startAnswers.shift() ?? [202, { id: 'job-1', status: 'pending' }]));
-    send(200, jobs.shift());
+    const job = jobs.shift();
+    send(job ? 200 : 404, job ?? { code: 'NOT_FOUND' });
   });
   app = await listen((req, res) => (req.url.startsWith('/api/open') ? open : tryon)(req, res));
   base = `http://127.0.0.1:${app.address().port}`;
@@ -161,9 +162,13 @@ test('only a paid try-on counts, and asking again is the very same request', asy
   assert.equal((await start({}, { 'idempotency-key': key })).status, 202);
   assert.equal(await given(), 1);
   assert.equal(new Set(startsSent().slice(1).map((r) => r.key + r.body)).size, 1);
+  await call('/api/tryon?id=' + key); // their own key is no try-on: nothing is forgotten
   assert.equal((await call('/api/open', { headers: mine })).open, false);
   jobs = [{ status: 'failed' }];   // paid back
   await call('/api/tryon?id=job-1');
+  assert.equal((await call('/api/open', { headers: mine })).open, true);
+  assert.equal((await start({}, { 'idempotency-key': key })).status, 202);
+  assert.equal((await call('/api/tryon?id=job-1')).code, 'NOT_FOUND'); // Clothsy lost it
   assert.equal((await call('/api/open', { headers: mine })).open, true);
 });
 
