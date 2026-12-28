@@ -273,5 +273,5 @@ function loop(t) {
 // ?speed shows in a corner how many pictures a second this machine makes, and how sharp they are.
 if (q.has("speed")) { const o = make("output", { style: "position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;background:#000;color:#fff;font:600 14px monospace" }); document.body.append(o); let n = 0, worst = 0, was = 0, from = performance.now(); (function count(t) { n++; if (was) worst = Math.max(worst, t - was); was = t; if (t - from > 1000) { o.textContent = Math.round(n * 1000 / (t - from)) + " a second, longest " + Math.round(worst) + " ms, " + W + " x " + H + " at " + stage.gl.getPixelRatio().toFixed(2); n = worst = 0; from = t; } requestAnimationFrame(count); })(from); }
 /** For the film and for tests: time goes on only when it is told to. */
-window.tio = { pace: 1, get telling() { return Boolean(telling); }, curtain, ropes, falling, tick, get ready() { return ready; }, stage, crew, words, look, people, closet, design, turn, openCloset, wear, info: () => stage.gl.info.render };
+window.tio = { pace: film ? 4.5 : 1, get telling() { return Boolean(telling); }, curtain, ropes, falling, tick, get ready() { return ready; }, stage, crew, words, look, people, closet, design, turn, openCloset, wear, info: () => stage.gl.info.render };
 start().catch((e) => { console.error(e); document.body.classList.add("plain"); });
