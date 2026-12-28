@@ -52,12 +52,12 @@ await scene("surprise", async () => { say("surprise"); for (const id of ["bandha
 await scene("closet", async () => { await click('.tag[data-id="raj"]', .7); await hold(.9); await click('.piece[data-piece="nehru"]', .6); await hold(1.7); });
 // Clothsy's own picture of the finished clothes beside our print.
 await scene("check", async () => {
-  if (!(await p.locator("#check").isVisible())) return; say("check"); await go(await top("#check"), 1.4); await caption("One finished T-shirt: Clothsy’s own picture is right of the line"); await hold(1.6);
+  if (!(await p.locator("#check").isVisible())) return; say("check"); await go(await top("#check"), 1.4); await hold(1.6);
   const both = await p.locator(".ck-both").count(); for (const i of both > 1 ? [0, both - 1] : [0]) { const r = await p.locator(".ck-both").nth(i).boundingBox(), y = r.y + r.height * .74, slide = async (to, s) => { const a = hand.x, f = Math.round(s * FPS); for (let k = 1; k <= f; k++) { hand.x = a + (r.x + r.width * to - a) * ease(k / f); await p.mouse.move(hand.x, y); await frame(); } }; await move(r.x + r.width * .5, y, .6); hand.down = true; await p.mouse.down(); await slide(.08, .8); await slide(.92, 1.2); await slide(.5, .7); await p.mouse.up(); hand.down = false; }
-  await said(1); await caption("");
+  await said(1);
 });
 await scene("order", async () => {
-  await go(await top("#order"), 1.4); await hold(.3); await click("#order .ov-add input", .5, -80); say("order"); await type(alone ? "Raj, Joey, Nani" : "Nani", 9); await hold(.2); note("key"); await p.keyboard.press("Enter"); await hold(.8);
+  await go(await top("#order"), 1.4); await hold(.4); await go((await top("#order")) + 122, .5); await click("#order .ov-add input", .5, -80); say("order"); await type(alone ? "Raj, Joey, Nani" : "Nani", 9); await hold(.2); note("key"); await p.keyboard.press("Enter"); await hold(.8);
   if (alone) for (const [i, piece] of [[1, "denim"], [2, "kurta"]]) { const s = p.locator("#order .ov-piece").nth(i), r = await s.boundingBox(); await move(r.x + r.width / 2, r.y + r.height / 2, .5); note("click"); await s.selectOption(piece); await hold(.6); }
   await caption("Sizes, order list and print file, for any print shop", true); const [x, y] = await middle('#order button:text-is("Print file")').catch(() => middle('#order button:has-text("Print file")')); await move(x, y, .8); await said(1.6); await caption("");
 });
