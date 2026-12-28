@@ -25,7 +25,9 @@ const bitmap = async (u) => { const r = await fetch(u); if (!r.ok) throw Error(u
 const link = lookFrom(location.hash, IDS);
 const FIRST = { ...OPENING, ...link?.look }, NOTHING = { text: "", face: FIRST.face, ink: FIRST.ink, cloth: "white", pattern: null, place: "all", wear: {} };
 root.style.setProperty("--ink", NOTHING.ink);
-const input = $("#text"), stage = new Stage($("#scene"), NOTHING.ink), { scene } = stage, sections = () => [...document.querySelectorAll("main > section:not([hidden])")], people = [], crew = [], falling = [], ORDER = () => sections().indexOf($("#order"));
+/** Without WebGL there is nothing to draw on: say so, and show the picture of the page. */
+function noStage(e) { const main = $("main"); main.className = "flat"; main.replaceChildren(make("h1", { textContent: "Type It On" }), make("p", { textContent: "This page draws the clothes with WebGL, and this browser has it switched off. Please open it in another browser. It looks like this:" }), make("img", { src: "/still.jpg", width: 1440, height: 900, alt: "Four people in a denim jacket, a hoodie, a kurta and a T-shirt, with the same flower design and words on all of them. AI-generated try-ons on sample pictures made with AI." })); $("header").remove(); throw e; }
+const input = $("#text"), stage = (() => { try { return new Stage($("#scene"), NOTHING.ink); } catch (e) { return noStage(e); } })(), { scene } = stage, sections = () => [...document.querySelectorAll("main > section:not([hidden])")], people = [], crew = [], falling = [], ORDER = () => sections().indexOf($("#order"));
 const INK = { value: new THREE.Color(NOTHING.ink) }, CLOTH = { value: new THREE.Color(CLOTHS.white) }, inkTo = new THREE.Color(NOTHING.ink), clothTo = new THREE.Color(CLOTHS.white), SHARED = { ink: INK, cloth: CLOTH };
 let W = 0, H = 0, scroll = 0, ready = false, group = link?.group ?? "", seats = 4, letters = null, back = false, order = null, sharpest = 1.75, stale = true;
 
