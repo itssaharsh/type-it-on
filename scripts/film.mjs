@@ -52,7 +52,7 @@ await scene("surprise", async () => { say("surprise"); for (const id of ["bandha
 await scene("closet", async () => { await click('.tag[data-id="raj"]', .7); await hold(.9); await click('.piece[data-piece="nehru"]', .6); await hold(1.7); });
 // Clothsy's own picture of the finished clothes beside our print.
 await scene("check", async () => {
-  if (!(await p.locator("#check").isVisible())) return; say("check"); await go(await top("#check"), 1.4); await caption("The finished clothes: Clothsy’s own picture is right of the line", true); await hold(1.6);
+  if (!(await p.locator("#check").isVisible())) return; say("check"); await go(await top("#check"), 1.4); await caption("One finished T-shirt: Clothsy’s own picture is right of the line"); await hold(1.6);
   const both = await p.locator(".ck-both").count(); for (const i of both > 1 ? [0, both - 1] : [0]) { const r = await p.locator(".ck-both").nth(i).boundingBox(), y = r.y + r.height * .74, slide = async (to, s) => { const a = hand.x, f = Math.round(s * FPS); for (let k = 1; k <= f; k++) { hand.x = a + (r.x + r.width * to - a) * ease(k / f); await p.mouse.move(hand.x, y); await frame(); } }; await move(r.x + r.width * .5, y, .6); hand.down = true; await p.mouse.down(); await slide(.08, .8); await slide(.92, 1.2); await slide(.5, .7); await p.mouse.up(); hand.down = false; }
   await said(1); await caption("");
 });
