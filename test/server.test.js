@@ -137,31 +137,32 @@ test('refusals cost nothing', async () => {
   assert.equal(seen.length, 0);
 });
 
-test('one try-on for a visitor: by address, and by cookie from another network', async () => {
-  const from = { 'x-real-ip': '10.9.9.9' }, key = '21111111-2222-4333-8444-555555555555', cookie = { cookie: `a=b; tried=${key}` };
-  const res = await fetch(base + '/api/tryon', { method: 'POST', headers: { ...from, 'idempotency-key': key }, body: JSON.stringify({ person: url(jpeg), garment: 'tshirt', agreed }) });
+test('one try-on for a browser; others in the same office have their own', async () => {
+  const office = { 'x-real-ip': '10.9.9.9' }, key = '21111111-2222-4333-8444-555555555555', mine = { ...office, cookie: `a=b; tried=${key}` };
+  const res = await fetch(base + '/api/tryon', { method: 'POST', headers: { ...office, 'idempotency-key': key }, body: JSON.stringify({ person: url(jpeg), garment: 'tshirt', agreed }) });
   assert.equal(res.status, 202);
   assert.match(res.headers.get('set-cookie'), new RegExp(`^tried=${key};.*HttpOnly; Secure`));
-  for (const headers of [from, cookie]) {
-    assert.equal((await call('/api/open', { headers })).open, false);
-    assert.equal((await start({}, headers)).code, 'CLOSED');
-  }
+  assert.equal((await call('/api/open', { headers: mine })).open, false);
+  assert.equal((await start({}, mine)).code, 'CLOSED');
+  assert.equal((await start({}, office)).status, 202);
   credits = 2; // the same key again is the same try-on, also when nothing is left for others
-  assert.equal((await start({}, { ...from, 'idempotency-key': key })).status, 202);
+  assert.equal((await start({}, { ...mine, 'idempotency-key': key })).status, 202);
   assert.equal((await call('/api/open')).open, false);
 });
 
-test('a refused or failed try-on is not counted; without an answer it is', async () => {
-  const from = { 'x-real-ip': '10.9.9.8' };
+test('a refused or failed try-on is not counted; one without an answer is', async () => {
+  const key = '31111111-2222-4333-8444-555555555555', mine = { cookie: `tried=${key}` }, count = async () => (await getCache().get('type-it-on:tries'))?.length ?? 0;
   startAnswers = [[422, {}]];
-  assert.equal((await start({}, from)).status, 422);
-  assert.equal((await start({}, from)).status, 202);
+  assert.equal((await start()).status, 422);
+  assert.equal(await count(), 0);
+  assert.equal((await start({}, { 'idempotency-key': key })).status, 202);
+  assert.equal((await call('/api/open', { headers: mine })).open, false);
   jobs = [{ status: 'failed' }];
   await call('/api/tryon?id=job-1');
-  assert.equal((await call('/api/open', { headers: from })).open, true);
+  assert.equal((await call('/api/open', { headers: mine })).open, true);
   startAnswers = Array(4).fill([503, {}]);
-  assert.equal((await start({}, from)).status, 502);
-  assert.equal((await call('/api/open', { headers: from })).open, false);
+  assert.equal((await start()).status, 502);
+  assert.equal(await count(), 1);
 });
 
 test('five a day in all, also when they come at once', async () => {
