@@ -42,7 +42,7 @@ export function hashOf(look, order = [], group = "") {
 }
 /** Reads a link; what is not known is left out, a broken link gives null. known: the ids of the designs. */
 export function lookFrom(hash, known) {
-  const q = new URLSearchParams(String(hash).replace(/^#/, "")), text = q.get("t") ?? "", ink = "#" + (q.get("i") ?? ""), group = q.get("g") ?? "", wear = (q.get("w") ?? "").split(".").filter((p) => p in PIECES).slice(0, 12);
+  const q = new URLSearchParams(String(hash).replace(/^#/, "")), text = q.get("t") ?? "", ink = "#" + (q.get("i") ?? ""), group = q.get("g") ?? "", wear = (q.get("w") ?? "").split(".").filter((p) => Object.hasOwn(PIECES, p)).slice(0, 200);
   if (!/^#[0-9a-f]{6}$/i.test(ink) || letters(text).length > 120 || letters(group).length > 60) return null;
   return { look: { text: tidy(text), ink: ink.toLowerCase(), face: Object.hasOwn(FACES, q.get("f")) ? q.get("f") : "iron", cloth: Object.hasOwn(CLOTHS, q.get("c")) ? q.get("c") : "white", pattern: known.includes(q.get("p")) ? q.get("p") : null, place: Object.hasOwn(PLACES, q.get("o")) ? q.get("o") : "all" }, wear, group };
 }

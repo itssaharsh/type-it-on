@@ -105,7 +105,9 @@ const bare = (f) => { if (!f.under) return; if (f.under.group.parent) scene.remo
 $("#again").addEventListener("click", () => { if (scroll > H * .4) scrollTo(0, 0); closeCloset(); tell(crew.filter((f) => f.garment?.on)); });
 function takeOff(on) { bare(on); const f = on.plain; crew[crew.indexOf(on)] = f; f.slot = on.slot; scene.add(f.group); f.place(on.at, true); on.garment.dispose(); document.body.classList.toggle("worn", crew.some((c) => c.garment?.on)); return f; }
 const leave = (f) => { bare(f); scene.remove(f.group); f.garment?.dispose(); (f.plain ?? f).print.dispose(); };
-let saving = 0; const save = () => { clearTimeout(saving); saving = setTimeout(() => history.replaceState(null, "", hashOf(look.now, crew.map((f) => f.who.id), group)), 500); };
+/** Everybody, those in the row first. The link holds the pieces in this order, also for whoever has no place in the row: they are in the order list too. */
+const inOrder = () => { const line = lineUp(people, seats); return [...line, ...people.filter((p) => !line.includes(p))]; };
+let saving = 0; const save = () => { clearTimeout(saving); saving = setTimeout(() => history.replaceState(null, "", hashOf(look.now, inOrder().map((p) => p.id), group)), 500); };
 
 // ---- People ---------------------------------------------------------------------------------------------------
 async function adopt(p) { const get = (v) => bitmap(v instanceof Blob ? URL.createObjectURL(v) : v); if (p.before) { const [before, cutBefore] = await Promise.all([get(p.before), get(p.cutBefore)]); p.images = { before, cutBefore }; } return p; }
@@ -143,7 +145,7 @@ const pressed = () => { for (const b of $("#pieces").children) b.ariaPressed = S
 function closeCloset() { if (!picking) return; const id = picking; picking = null; if (!cover) head(); closet.show(false); $("#closet").inert = true; if (calm()) $("#closet").hidden = true; document.body.classList.remove("picking"); layout(false); document.querySelector('.tag[data-id="' + id + '"]')?.focus({ preventScroll: true }); }
 const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 12), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); shadow.visible = false; shadow.renderOrder = 3; scene.add(shadow);
 { const P = shadow.geometry.attributes.position, c = new Float32Array(P.count * 4); for (let i = 0; i < P.count; i++) { const y = .5 - P.getY(i); c[i * 4 + 3] = .86 * THREE.MathUtils.smoothstep(y, .12, .5); } shadow.geometry.setAttribute("color", new THREE.BufferAttribute(c, 4)); }
-function wear(g) { const p = g.group.getWorldPosition(new THREE.Vector3()); origin = { x: p.x, y: p.y, z: p.z, inch: g.size }; g.up = .5; look.change({ wear: Object.fromEntries((forAll ? crew.map((f) => f.who.id) : [picking]).map((id) => [id, g.name])) }); pressed(); if (!forAll) { const id = picking; wait(.55).then(() => { if (picking === id) closeCloset(); }); } }
+function wear(g) { const p = g.group.getWorldPosition(new THREE.Vector3()); origin = { x: p.x, y: p.y, z: p.z, inch: g.size }; g.up = .5; look.change({ wear: Object.fromEntries((forAll ? here().map((p) => p.id) : [picking]).map((id) => [id, g.name])) }); pressed(); if (!forAll) { const id = picking; wait(.55).then(() => { if (picking === id) closeCloset(); }); } }
 $("#done").addEventListener("click", closeCloset); $("#same").addEventListener("click", (e) => { forAll = !forAll; e.currentTarget.ariaPressed = String(forAll); });
 
 // ---- Layout ---------------------------------------------------------------------------------------------------
@@ -245,7 +247,7 @@ function tick(dt) {
 async function start() {
   look.now = Object.freeze({ ...NOTHING, ...FIRST }); build(); controls(); checkView($("#check"), SAMPLES);
   const samples = SAMPLES.map((p) => ({ ...p, before: "/people/" + p.id + "/" + p.before, cutBefore: "/people/" + p.id + "/" + p.cutBefore, coming: true })); people.push(...samples); for (const p of await savedPeople()) await adopt(p).then(() => people.push(p), () => {});
-  look.now = Object.freeze({ ...look.now, wear: Object.freeze({ ...Object.fromEntries([...lineUp(people, seats), ...bench()].map((p, i) => [p.id, link?.wear[i] ?? p.wear ?? "tshirt"])), ...look.now.wear }) });
+  look.now = Object.freeze({ ...look.now, wear: Object.freeze({ ...Object.fromEntries(inOrder().map((p, i) => [p.id, link?.wear[i] ?? p.wear ?? "tshirt"])), ...look.now.wear }) });
   await loadFaces({ iron: FACES.iron, [FIRST.face ?? "iron"]: FACES[FIRST.face ?? "iron"] }); letters = new Letters({ scene, ink: NOTHING.ink }); castAll();
   order = orderView($("#order"), { people: here(), look: look.now, group, onGroup: (g) => { group = g; save(); }, onWear: (id, piece) => look.change({ wear: { [id]: piece } }), picture, files: (progress) => import("./print-file.js").then(({ printFile }) => printFile({ look: look.now, people: here(), heads: Object.fromEntries(Object.entries(kinds).map(([n, v]) => [n, v.head])), own: designOf("own"), progress })),
     onPeople: (list) => { const idle = bench(); seats = Math.min(4, list.filter((p) => p.sample).length); for (const p of people) if (!p.sample && !list.some((x) => x.id === p.id)) forgetPerson(p.id).catch(() => {}); const faces = () => people.map((p) => p.id + p.name).join(); const was = faces(); people.splice(0, people.length, ...list.map((p) => Object.assign(people.find((x) => x.id === p.id) ?? {}, p)), ...idle); for (const p of people) if (!p.sample) savePerson(p).catch(() => {}); if (faces() !== was) recast(); else hangOrder(); } });

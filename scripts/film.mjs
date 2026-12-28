@@ -43,7 +43,7 @@ await scene("open", async () => {
 hand.off = false;
 await scene("words", async () => { await click("#text", .7, -60); await p.keyboard.press("Control+A"); await hold(.2); await type("Here for the cake", 13); await hold(1.6); });
 await scene("cloth", async () => { await click(swatch("ajrakh"), .7); await hold(1.9); await click(swatch("blooms"), .5); await hold(1.5); await click(swatch("checker"), .5); await hold(1.3); });
-await scene("places", async () => { await click('#inks label[title="blue ink"]', .6); await hold(1.2); await click('#cloths label[title="night cloth"]', .4); await hold(1.2); await click('#where [data-place="sleeve"]', .5).catch(() => {}); await hold(1.2); });
+await scene("places", async () => { await click(swatch("checker"), .3); await hold(.3); await click('#where [data-place="sleeve"]', .5); await hold(1.3); await click('#inks label[title="blue ink"]', .6); await hold(1.2); await click('#cloths label[title="night cloth"]', .4); await hold(1.3); });
 await scene("surprise", async () => { for (const _ of [1, 2]) { await click("#surprise", .5); await hold(2); } });
 await scene("closet", async () => { await click('.tag[data-id="raj"]', .7); await hold(.9); await click('.piece[data-piece="nehru"]', .6); await hold(1.7); });
 // Clothsy's own picture of the finished clothes beside our print.

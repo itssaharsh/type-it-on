@@ -16,6 +16,7 @@ test("words stay readable wherever the design goes", () => {
 test("a link carries the design and the pieces, and no person", () => {
   const look = { text: "Bride side only", face: "tall", ink: INKS.blue, cloth: "sand", pattern: "bandhani", place: "hem", wear: { joey: "kurta", raj: "denim" } }, h = hashOf(look, ["raj", "joey", "new"], "Goa & co");
   assert.ok(!/joey|raj/i.test(h)); assert.deepEqual(lookFrom(h, ["bandhani"]), { look: { text: "Bride side only", face: "tall", ink: INKS.blue, cloth: "sand", pattern: "bandhani", place: "hem" }, wear: ["denim", "kurta", "tshirt"], group: "Goa & co" });
+  const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i, i % 2 ? "kurta" : "hoodie"])); assert.deepEqual(lookFrom(hashOf({ ...look, wear: many }, Object.keys(many)), []).wear, Object.values(many), "nobody in a large group loses their piece");
   assert.equal(lookFrom(h, []).look.pattern, null); assert.equal(lookFrom("#", []), null); assert.equal(lookFrom("#i=zz", []), null); assert.equal(lookFrom("#i=d3190f&c=toString&w=x.kurta", []).look.cloth, "white");
 });
 test("ink on black cloth is lighter", () => { assert.notEqual(inkOn("night", INKS.black), INKS.black); assert.equal(inkOn("white", INKS.black), INKS.black); assert.equal(homeOf("number", false), "back"); });
