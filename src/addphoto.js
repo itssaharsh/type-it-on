@@ -149,7 +149,7 @@ export function openAddPhoto({ name = "" } = {}) {
     const form = el("form", { className: "ap-ticks", onsubmit: (e) => { e.preventDefault(); shot.agreed = { adult: true, keep90days: true, training: true, at: new Date().toISOString() }; label(true, shot); } },
       tick("This is me, and I am 18 or older.", { required: true }), tick("Clothsy, the try-on service, keeps the photo for 90 days.", { required: true }), tick("Clothsy may use it to train its models.", { required: true }), button("I agree"));
     form.lastChild.type = "submit";
-    show("Shall Clothsy dress me?", say("Then the clothes sit on me as if I wore them. For that the photo has to go to them."), form, button("No, just peg them on me", () => label(true, shot), "ap-quiet"), el("div", { className: "ap-friend" }, tick("It is my friend.", { disabled: true }), el("p", {}, "Everybody adds their own photo. ", button("Send them the link", send, "ap-quiet"), " ", sent)));
+    show("Shall Clothsy dress me?", say("Then the clothes sit on me as if I wore them. For that the photo has to go to them. One try-on for each of us, so this should be a good photo."), form, button("No, just peg them on me", () => label(true, shot), "ap-quiet"), el("div", { className: "ap-friend" }, tick("It is my friend.", { disabled: true }), el("p", {}, "Everybody adds their own photo. ", button("Send them the link", send, "ap-quiet"), " ", sent)));
   }
 
   function label(withPhoto, shot) {

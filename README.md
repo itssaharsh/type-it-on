@@ -61,8 +61,10 @@ For new photos, set these on the server. The key never reaches the browser.
 |---|---|
 | `CLOTHSY_API_KEY` | your key |
 | `LIVE` | `on` lets visitors send photos, anything else keeps the fitting room closed |
-| `RESERVE` | credits kept back; below this number the room closes |
-| `PASS` | whoever sends this in the header `x-pass` may still go in |
+| `RESERVE` | below this many credits the room closes; 3 keeps the last two back |
+| `PASS` | whoever sends this in the header `x-pass` may still go in; leave it empty in public |
+
+One try-on for each visitor and five a day in all; `lib/clothsy.js` counts them in Vercel's runtime cache.
 
 On Vercel, also set `VERCEL_SUPPORT_LARGE_FUNCTIONS=1`, because OpenCV makes the Python function large.
 
@@ -72,7 +74,7 @@ Tests: `npm test`. The whole way of a visitor, against a stand-in for Clothsy th
 
 - The people on the page are sample pictures made with AI. Every picture you export says so inside the file, and also when it shows an AI-generated try-on.
 - Before a photo is sent, the person in it ticks three things: they are an adult and it is them, Clothsy keeps the photo for 90 days, and Clothsy may train on it.
-- Our server passes the photo on and keeps no copy. In your browser it stays until you remove it.
+- Our server passes the photo on and keeps no copy. In your browser it stays until you remove it. So that everybody gets one try-on, the server remembers a scrambled form of your network address for 14 days.
 
 ## Whose work is in here
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import tryon from '../api/tryon.js';
 import open from '../api/open.js';
+import { getCache } from '@vercel/functions';
 
 const KEY = 'test-key-that-must-never-leak';
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -31,7 +32,7 @@ test.before(async () => {
   delete process.env.RESERVE;
 });
 test.after(() => { fake.close(); app.close(); });
-test.beforeEach(() => { credits = 13; jobs = []; startAnswers = []; seen = []; process.env.LIVE = 'on'; });
+test.beforeEach(() => { credits = 13; jobs = []; startAnswers = []; seen = []; process.env.LIVE = 'on'; return getCache().delete('type-it-on:tries'); });
 
 let address = 0;
 async function call(path, { body, headers = {} } = {}) {
@@ -104,7 +105,7 @@ test('other errors are told in our words', async () => {
 });
 
 test('closed: low credits or LIVE off; the pass opens only the reserve', async () => {
-  credits = 5;
+  credits = 2;
   assert.deepEqual(await call('/api/open'), { status: 200, open: false });
   assert.equal((await start()).code, 'CLOSED');
   assert.equal((await start({}, { 'x-pass': 'wrong' })).status, 409);
@@ -136,8 +137,37 @@ test('refusals cost nothing', async () => {
   assert.equal(seen.length, 0);
 });
 
-test('six starts an hour for one address', async () => {
-  const from = { 'x-real-ip': '10.9.9.9' };
-  for (let i = 0; i < 6; i++) assert.equal((await start({}, from)).status, 202);
-  assert.equal((await start({}, from)).code, 'LIMIT');
+test('one try-on for a visitor: by address, and by cookie from another network', async () => {
+  const from = { 'x-real-ip': '10.9.9.9' }, key = '21111111-2222-4333-8444-555555555555', cookie = { cookie: `a=b; tried=${key}` };
+  const res = await fetch(base + '/api/tryon', { method: 'POST', headers: { ...from, 'idempotency-key': key }, body: JSON.stringify({ person: url(jpeg), garment: 'tshirt', agreed }) });
+  assert.equal(res.status, 202);
+  assert.match(res.headers.get('set-cookie'), new RegExp(`^tried=${key};.*HttpOnly; Secure`));
+  for (const headers of [from, cookie]) {
+    assert.equal((await call('/api/open', { headers })).open, false);
+    assert.equal((await start({}, headers)).code, 'CLOSED');
+  }
+  credits = 2; // the same key again is the same try-on, also when nothing is left for others
+  assert.equal((await start({}, { ...from, 'idempotency-key': key })).status, 202);
+  assert.equal((await call('/api/open')).open, false);
+});
+
+test('a refused or failed try-on is not counted; without an answer it is', async () => {
+  const from = { 'x-real-ip': '10.9.9.8' };
+  startAnswers = [[422, {}]];
+  assert.equal((await start({}, from)).status, 422);
+  assert.equal((await start({}, from)).status, 202);
+  jobs = [{ status: 'failed' }];
+  await call('/api/tryon?id=job-1');
+  assert.equal((await call('/api/open', { headers: from })).open, true);
+  startAnswers = Array(4).fill([503, {}]);
+  assert.equal((await start({}, from)).status, 502);
+  assert.equal((await call('/api/open', { headers: from })).open, false);
+});
+
+test('five a day in all, also when they come at once', async () => {
+  const all = await Promise.all(Array.from({ length: 8 }, () => start()));
+  assert.deepEqual(all.map((r) => r.status).sort(), [202, 202, 202, 202, 202, 409, 409, 409]);
+  assert.equal((await call('/api/open')).open, false);
+  assert.equal(startsSent().length, 5);
+  assert.doesNotMatch(JSON.stringify(await getCache().get('type-it-on:tries')), /10\.0\.0|image/); // no address, no picture
 });
