@@ -81,6 +81,7 @@ section { position: relative; min-height: 100vh; min-height: 100svh; }
 
 footer { padding: 40px var(--side) 60px; background: var(--dark); display: grid; gap: 8px; font-size: 14px; } footer p { max-width: 76ch; }
 
+.logo, nav :is(a, button) { white-space: nowrap; } @media (max-width: 1400px) { .worn #about { display: none; } }
 @media (max-width: 1180px) and (min-width: 761px) { #paints { margin-left: 0; }  #shelf { grid-template-rows: 1fr 1fr; top: calc(var(--screen) - 122px); } #shelf::before { height: 133px; } #about { display: none; } #credit { margin: 0 auto 0 0; } }
 @media (max-aspect-ratio: 4/5) and (min-width: 761px) { #top > h1 { font-size: 9.8vw; min-height: calc(56px + 2em); } }
 @media (max-width: 760px) {
