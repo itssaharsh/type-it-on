@@ -1,0 +1,16 @@
+{
+  "open1": {"says": "One person orders for the whole group, and everybody wears something different.", "seconds": 4.2},
+  "open2": {"says": "So we ask the Clothsy try-on API once for each person.", "seconds": 3.72},
+  "open3": {"says": "What it puts on them is our own marked piece: a jacket, a hoodie, a kurta, a T-shirt.", "seconds": 5.16},
+  "open3one": {"says": "What it puts on them is our own marked T-shirt.", "seconds": 2.66},
+  "open4": {"says": "The marks tell us where every inch of cloth went. Then they come off.", "seconds": 4.37},
+  "open5": {"says": "From here on there is no further call. Every word lands live.", "seconds": 4.22},
+  "english": {"says": "Type it in English.", "seconds": 1.54},
+  "hindi": {"says": "Or in Hindi.", "seconds": 1.08},
+  "cloth": {"says": "Pick a cloth, and it changes at once.", "seconds": 2.5},
+  "places": {"says": "Sleeves only. Another ink. Black cloth.", "seconds": 3.96},
+  "surprise": {"says": "Or let the page decide.", "seconds": 1.63},
+  "check": {"says": "Does Clothsy agree? We asked it for the finished clothes too. Our print is left of the line, Clothsy's picture is right of it.", "seconds": 8.33},
+  "order": {"says": "Then names, sizes, the order list, and a print file for any print shop.", "seconds": 4.56},
+  "end": {"says": "One try-on, then every design. Type It On.", "seconds": 3.7}
+}

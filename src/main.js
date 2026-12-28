@@ -118,6 +118,7 @@ function castAll() {
 }
 function names() {
   const line = lineUp(people, seats), idle = bench().slice(0, 2); others.hidden = !idle.length; others.querySelector("span").textContent = idle.length; others.ariaLabel = "Let " + idle.map((p) => p.name).join(" and ") + " in";
+  const ai = people.some((p) => p.sample), [first, rest] = $("#credit").childNodes; first.data = ai ? "Sample pictures made with AI" : ""; rest.firstChild.data = ai ? ", " : "";
   $("#who").replaceChildren(...line.map((p) => { const b = make("button", { type: "button", className: "tag" }, make("b", { textContent: p.name }), make("span", { textContent: PIECES[look.now.wear[p.id] ?? "tshirt"] })); b.dataset.id = p.id; b.ariaHasPopup = "true"; b.addEventListener("click", () => openCloset(p.id)); return b; }));
 }
 function seat(p, slot) { const f = new Figure(new PersonPrint(stage.gl, { photo: p.images.before, cut: p.images.cutBefore }), { landmarks: p.landmarksBefore ?? p.landmarks }); f.who = { id: p.id, name: p.name, number: p.number }; f.ink = { value: INK.value.clone() }; f.wet = 0; f.slot = slot; crew.push(f); crew.sort((a, b) => a.slot - b.slot); scene.add(f.group); if (ready) dress(f, worn(look.now, p.id), null, slot); return f; }

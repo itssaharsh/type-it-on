@@ -1,5 +1,5 @@
-# python scripts/film_sound.py film.json music.mp3 out.wav: felt, cloth and keys at the moments film.mjs wrote down, over a piece of music.
-import json, subprocess, sys
+# python scripts/film_sound.py film.json music.mp3 voice out.wav: felt, cloth and keys at the moments film.mjs wrote down, a piece of music, and the voice (voice/ID.mp3, lines in film_voice.json) over both.
+import json, os, subprocess, sys
 import numpy as np
 from scipy import signal
 
@@ -33,10 +33,17 @@ for at, what, *force in film["heard"]:
     if at - last.get(what, -9) < {"land": .02, "peel": .05, "peg": .07, "rustle": .45, "snap": .3}.get(what, 0): continue
     last[what] = at; f, g = make[what]; x = f() * g * rng.uniform(.8, 1.1) * min(1, *force, 1); i = int(at * SR); side = rng.uniform(-.35, .35) if what in ("land", "peel", "key", "peg") else 0
     fx[i:i + len(x), 0] += x * (1 - max(0, side)); fx[i:i + len(x), 1] += x * (1 + min(0, side))
-raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", sys.argv[2], "-t", str(film["length"] + 5), "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
-music = np.frombuffer(raw, np.float32).reshape(-1, 2).copy(); first = .3; loud = np.argmax(np.abs(music).max(1) > .02); music = music[loud:]; start = int(first * SR)
+def load(f): return np.frombuffer(subprocess.run(["ffmpeg", "-loglevel", "error", "-i", f, "-t", str(film["length"] + 5), "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).copy()
+music = load(sys.argv[2]); first = .3; loud = np.argmax(np.abs(music).max(1) > .02); music = music[loud:]; start = int(first * SR)
 bed = np.zeros((N, 2)); n = min(N - start, len(music)); bed[start:start + n] = music[:n]; bed *= .10 / np.sqrt((bed[start:] ** 2).mean()); k = int(1.8 * SR); bed[-k:] *= np.linspace(1, 0, k)[:, None] ** 1.5
 # The music makes a little room whenever something lands.
 env = np.abs(fx[:N]).max(1); env = signal.sosfilt(signal.butter(1, 6, fs=SR, output="sos"), env); bed *= (1 - .45 * np.clip(env / .08, 0, 1))[:, None]
-mix = bed + fx[:N]; mix = np.tanh(mix * 1.15) / np.tanh(1.15); mix *= .89 / max(.89, np.abs(mix).max())
-from scipy.io import wavfile; wavfile.write(sys.argv[3], SR, (mix * 32767).astype(np.int16)); print("sound", film["length"], "s, peak", round(float(np.abs(mix).max()), 2))
+# Every line equally loud; music and sounds step back while it is said.
+rms = lambda x: np.sqrt((x ** 2).mean()); voice = np.zeros((N, 2)); on = np.zeros(N); lines = []
+for at, what in film["voice"]:
+    x = load(os.path.join(sys.argv[3], what + ".mp3")); x *= .15 / rms(x[np.abs(x).max(1) > .02]); i = int(at * SR); x = x[:N - i]; voice[i:i + len(x)] += x; on[max(0, i - SR // 4):i + len(x) + SR // 10] = 1; lines.append((what, i, i + len(x)))
+for (a, _, end), (b, start, _) in zip(lines, lines[1:]): assert start >= end, f"{b} begins before {a} has been said"
+back = signal.sosfiltfilt(signal.butter(1, 4, fs=SR, output="sos"), on)[:, None]; rest = bed * (1 - .87 * back) + fx[:N] * (1 - .7 * back)
+for what, a, b in lines: print(f"{what:9} at {a / SR:5.1f} s, {20 * np.log10(rms(voice[a:b]) / rms(rest[a:b])):.0f} dB over the rest")
+mix = rest + voice; mix = np.tanh(mix * 1.15) / np.tanh(1.15); mix *= .84 / max(.84, np.abs(mix).max())
+from scipy.io import wavfile; wavfile.write(sys.argv[4], SR, (mix * 32767).astype(np.int16)); print("sound", film["length"], "s, peak", round(float(np.abs(mix).max()), 2))
