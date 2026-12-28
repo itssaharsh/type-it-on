@@ -12,7 +12,7 @@
   "places": {"says": "Sleeves only. Another ink. Black cloth.", "seconds": 3.96},
   "inks": {"says": "Another ink. Black cloth.", "seconds": 2.42},
   "surprise": {"says": "Or let the page decide.", "seconds": 1.63},
-  "check": {"says": "Does Clothsy agree? We asked for the finished clothes too. Our print is left of the line, their picture is right of it.", "seconds": 8.16},
+  "check": {"says": "We also ask Clothsy for the finished clothes. Our print is left of the line, their picture is right of it.", "seconds": 7.18},
   "order": {"says": "Then names, sizes, the order list, and a print file for any print shop.", "seconds": 4.56},
   "end": {"says": "One try-on, then every design. Type It On.", "seconds": 3.7}
 }
