@@ -42,7 +42,7 @@ function standIn(me, picture, { person, landmarks, w, h }) {
   me.replaceChildren(c);
 }
 
-/** Opens the dialog. Resolves to a person (CONTRACT.md; pictures are Blobs), to {id, name, size} without a photo, or to null when closed. */
+/** Opens the dialog. Resolves to a person (as src/people.js keeps them; pictures are Blobs), to {id, name, size} without a photo, or to null when closed. */
 export function openAddPhoto({ name = "" } = {}) {
   let done;
   const result = new Promise((ok) => (done = ok)), off = new AbortController();

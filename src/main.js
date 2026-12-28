@@ -88,17 +88,17 @@ function swap(f, name, w) {
 /** What everybody should see once: their own clothes, Clothsy's try-on in our marked piece, the marks lift off and leave a map of the cloth, the words land on it, the design soaks in. on: who wears Clothsy's picture; first: nobody has a design yet. */
 let telling = null; const BLANK = { ...NOTHING, wear: {} };
 async function tell(on, first = false) {
-  untell(); if (!on.length) return; const mine = telling = { on }, over = () => telling !== mine, tries = await Promise.all(on.map((f) => tried(personOf(f), f.garment.name))); if (over()) return;
+  untell(); if (!on.length) return; const mine = telling = { on }, over = () => telling !== mine, rest = (s) => wait(s * tio.pace), tries = await Promise.all(on.map((f) => tried(personOf(f), f.garment.name))); if (over()) return;
   const hem = (down) => Promise.all(on.map((f, i) => run(.85 + i * .13, (k) => { if (over()) return; const q = Math.min(1, Math.max(0, (k * (.85 + i * .13) - i * .13) / .85)), e = q * q * (3 - 2 * q), long = f.torso * f.s, y = f.y + long * (down ? 1.15 - 3.1 * e : -1.95 + 3.1 * e); f.pull.value.set(y, 1); f.under.pull.value.set(y, -1); })));
   const print = (l, dry) => { for (const f of on) f.garment.print(l, words, f.who, { dry }); };
   for (const f of on) { f.under = f.plain; f.under.place(f.at, true); f.pull.value.set(f.y - 1.95 * f.torso * f.s, 1); f.under.pull.value.set(f.pull.value.x, -1); scene.add(f.under.group); }
   if (!first) { await hem(false); if (over()) return; } else for (const f of on) { f.pull.value.x = f.y + 9; f.under.pull.value.x = f.y + 9; }
-  print(BLANK, true); on.forEach((f, i) => { f.print.u.dyed.value = 0; if (tries[i].measured) f.marks = new Marks(f, tries[i]); }); await wait(first ? 1 : .5); if (over()) return;
-  head("Clothsy dresses them once."); on.forEach((f) => { const s = personOf(f).worn[f.garment.name].seconds; if (s) $('.tag[data-id="' + f.who.id + '"]').lastChild.textContent = "in " + Math.round(s) + " seconds"; }); await hem(true); await wait(1.5); if (over()) return;
-  head("The marks come off."); for (const f of on) if (f.marks) if (calm()) f.marks.group.visible = false; else f.marks.going = true; await wait(1.15); if (over()) return;
+  print(BLANK, true); on.forEach((f, i) => { f.print.u.dyed.value = 0; if (tries[i].measured) f.marks = new Marks(f, tries[i]); }); await rest(first ? 1 : .5); if (over()) return;
+  head("Clothsy dresses them once."); on.forEach((f) => { const s = personOf(f).worn[f.garment.name].seconds; if (s) $('.tag[data-id="' + f.who.id + '"]').lastChild.textContent = "in " + Math.round(s) + " seconds"; }); await hem(true); await rest(1.5); if (over()) return;
+  head("The marks come off."); for (const f of on) if (f.marks) if (calm()) f.marks.group.visible = false; else f.marks.going = true; await rest(1.15); if (over()) return;
   if (first && on.length < crew.length) { untell(); return show(look.now, shown); }   // the others get theirs behind the big cloth
   head(); const bare = { ...look.now, pattern: null, place: "all" }, dye = (k) => { if (!over()) for (const f of on) { f.print.u.dyed.value = k; f.garment.stale = true; } };
-  run(.5, dye); if (first) put(false, bare); else print(bare, false); await wait(look.now.pattern ? 1.5 : .9); if (over()) return; if (first) put(); else print(look.now, false); await wait(.9); if (!over()) untell();
+  run(.5, dye); if (first) put(false, bare); else print(bare, false); await rest(look.now.pattern ? 1.5 : .9); if (over()) return; if (first) put(); else print(look.now, false); await rest(.9); if (!over()) untell();
 }
 function untell() { if (!telling) return; const { on } = telling; telling = null; for (const f of on) bare(f); for (const b of document.querySelectorAll(".tag")) b.lastChild.textContent = PIECES[worn(look.now, b.dataset.id)]; if (!cover && !picking) head(); }
 const bare = (f) => { if (!f.under) return; if (f.under.group.parent) scene.remove(f.under.group); f.under.pull.value.set(0, 0); f.pull.value.set(0, 0); f.under = null; f.marks?.dispose(); f.marks = null; f.print.u.dyed.value = 1; f.garment.print(shown, words, f.who); };
@@ -270,5 +270,5 @@ function loop(t) {
 // ?speed shows in a corner how many pictures a second this machine makes, and how sharp they are.
 if (q.has("speed")) { const o = make("output", { style: "position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;background:#000;color:#fff;font:600 14px monospace" }); document.body.append(o); let n = 0, worst = 0, was = 0, from = performance.now(); (function count(t) { n++; if (was) worst = Math.max(worst, t - was); was = t; if (t - from > 1000) { o.textContent = Math.round(n * 1000 / (t - from)) + " a second, longest " + Math.round(worst) + " ms, " + W + " x " + H + " at " + stage.gl.getPixelRatio().toFixed(2); n = worst = 0; from = t; } requestAnimationFrame(count); })(from); }
 /** For the film and for tests: time goes on only when it is told to. */
-window.tio = { curtain, ropes, falling, tick, get ready() { return ready; }, stage, crew, words, look, people, closet, design, turn, openCloset, wear, info: () => stage.gl.info.render };
+window.tio = { pace: 1, get telling() { return Boolean(telling); }, curtain, ropes, falling, tick, get ready() { return ready; }, stage, crew, words, look, people, closet, design, turn, openCloset, wear, info: () => stage.gl.info.render };
 start().catch((e) => { console.error(e); document.body.classList.add("plain"); });

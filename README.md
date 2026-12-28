@@ -1,25 +1,43 @@
 # Type It On
 
-A group types the words for its shirts and sees them on everybody at once, while typing.
+![Four people, one design on four different pieces of clothing](docs/page.jpg)
 
-You add one photo per person. Clothsy dresses each of them once. From then on every word, colour and letter shape is drawn in the browser, on all of them, at no further cost. When the group agrees, Clothsy makes its own picture of the finished shirt on each person, and the page measures how far the two pictures are apart. Then you collect sizes and take the order list and the print file to any print shop.
+**For the one person who orders the shirts for a team, a club or a family function, and for the shop that prints them.** Everybody in the group wears something else: a kurta, a hoodie, a denim jacket, a T-shirt. Type the words, pick a cloth design, and see it on all of them at once, live. Then collect the sizes and hand the order list and the print file to any print shop.
 
-Made for HackTheFashion Global'26, track Try-On Commerce.
+Made for HackTheFashion Global'26, track Try-On Commerce, with the Clothsy AI try-on API.
 
-## Why it needs only one try-on
+## One try-on, then every design
 
-A try-on takes about 17 seconds and one credit. Ten ideas on six people would be 60 of them, and nobody waits for that while arguing about a joke.
+A Clothsy try-on takes 15 to 21 seconds (six timed runs, median 17) and one credit. Ten ideas on six people would be 60 of them, and nobody waits for that while arguing about a joke.
 
-So the first try-on does not show a design. It puts each person in our measuring shirt: white, with 80 small marks, no two alike. We find the marks again in Clothsy's picture. That tells us where every inch of cloth went, through every fold, and becomes a map from the flat shirt to the photo. We take the marks off and draw your words through the map.
+So our try-on does not ask for a design. It asks Clothsy to put the person into our own measuring clothes: a white T-shirt, kurta or hoodie, or a denim jacket over a white T-shirt, covered with small marks, no two alike. In Clothsy's picture we find the marks again. They tell where every inch of the cloth went, through every fold. We take them off and keep the map. From then on every word, colour and design is drawn on that picture in the browser, at once, with no further call. Ten ideas on six people: 6 try-ons.
+
+```
+photo  ->  Clothsy puts on the marked piece  ->  the marks become a map, and come off  ->  any design, live
+                    once a person                                                             as fast as you type
+```
+
+For the finished clothes Clothsy can be asked once more. The page then puts its picture beside our print, with a line to slide and the difference between the two in millimetres of cloth.
 
 | Step | Where | What it uses |
 |---|---|---|
 | Is there exactly one person, facing us, seen well? | browser | MediaPipe pose and segmentation; the photo stays on the device |
-| First try-on, in the measuring shirt | server | Clothsy `/images`, `/tryons`, polling, with an idempotency key so a retry is never paid twice |
-| Find the marks, build the map, take the marks off | server, Python | SIFT matches, a thin plate spline, OpenCV |
-| Draw the words on everybody | browser | WebGL, three.js |
-| Final try-on, in the finished shirt | server | Clothsy again, one per person |
-| Measure the difference | browser | correlation of the two prints, in millimetres of cloth |
+| Try-on in the marked piece | server, `api/tryon.js` | Clothsy `/images` and `/tryons`, polling, an idempotency key, so that a retry is never paid twice |
+| Find the marks, make the map, take the marks off | server, `api/fit.py`, `lib/fit.py` | SIFT matches, optical flow, a thin plate spline, OpenCV |
+| Draw the design on the clothes in the picture | browser, `src/worn.js` | WebGL, three.js |
+| Clothsy's own picture of the finished clothes | `scripts/check.mjs` | Clothsy again; correlation of the two prints |
+
+The measuring clothes are ours too: cut flat, sewn and hung by a cloth solver (`scripts/measure.sh`, pictures in `lib/measure`).
+
+## What you can do on the page
+
+- Type, and the letters land on everybody. Hindi and emoji work.
+- 25 cloth designs, all drawn by us, in five places: all over, chest, back, sleeve, edge. Your own picture or a drawing works as well.
+- Nine pieces of clothing. Press a name and give that person another one.
+- Add yourself with a photo. When the fitting room is open, Clothsy dresses you; without it, the clothes are pegged on you.
+- Names, sizes, an order list (CSV), a print file with outlines for each piece, a picture for the group chat, and a link that holds the design and never the people.
+
+Whoever has a Clothsy try-on wears the design in that picture. For everybody else, and for the pieces and the back that no try-on shows, our own 3D clothes hang on pegs in front of them. The page never calls those a try-on.
 
 ## Run it
 
@@ -48,10 +66,12 @@ Tests: `npm test`. The whole way of a visitor, against a stand-in for Clothsy th
 
 ## People and photos
 
-- Sample pictures made with AI. Every picture of a shirt on somebody is an AI-generated try-on, and every picture you export says so inside the file.
+- The people on the page are sample pictures made with AI. Every picture you export says so inside the file, and also when it shows an AI-generated try-on.
 - Before a photo is sent, the person in it ticks three things: they are an adult and it is them, Clothsy keeps the photo for 90 days, and Clothsy may train on it.
 - Our server passes the photo on and keeps no copy. In your browser it stays until you remove it.
 
 ## Whose work is in here
 
-Clothsy AI try-on API. three.js (MIT), MediaPipe Tasks Vision and its models (Apache 2.0), Rapier (Apache 2.0), OpenCV (Apache 2.0), NumPy (BSD). Fonts under the SIL Open Font License: Caprasimo, Archivo, Sofia Sans Extra Condensed.
+The code and the cloth designs are ours, under the MIT licence (`LICENSE`). The sample pictures were made with Google AI and are here for this demo only.
+
+Built on: the Clothsy AI try-on API, three.js (MIT), MediaPipe Tasks Vision and its models (Apache 2.0), Rapier (Apache 2.0), OpenCV (Apache 2.0), NumPy (BSD). Fonts under the SIL Open Font License: Caprasimo, Archivo, Sofia Sans Extra Condensed.

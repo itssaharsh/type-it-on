@@ -256,14 +256,16 @@ DOWN = 4                                      # folds in hanging cloth run down:
 
 def same_light(v, light, bare, s):
     """Mean of v near each pixel, over cloth as light as here: the sunny side does not colour the shade."""
-    out, sure = np.zeros_like(v), np.full(light.shape, 1e-6, np.float32)
+    out, sure, (h, wide) = np.zeros_like(v), np.full(light.shape, 1e-6, np.float32), light.shape
+    small = lambda a: cv2.resize(a, (max(wide // 4, 1), max(h // 4, 1)), interpolation=cv2.INTER_AREA)
+    near = lambda a: cv2.resize(cv2.GaussianBlur(small(a), (0, 0), s / 4), (wide, h), interpolation=cv2.INTER_LINEAR)
     for c in np.arange(4, 100, 8):
         w = np.exp(-((light - c) / 6) ** 2)
         if not (w * bare).any():
             continue
-        d = cv2.GaussianBlur(w * bare, (0, 0), s)
+        d = near(w * bare)
         here = w * np.minimum(d * 50, 1)
-        out += cv2.GaussianBlur(v * (w * bare)[..., None], (0, 0), s) / np.maximum(d, 1e-6)[..., None] * here[..., None]
+        out += near(v * (w * bare)[..., None]) / np.maximum(d, 1e-6)[..., None] * here[..., None]
         sure += here
     return out / sure[..., None]
 
