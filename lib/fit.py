@@ -45,7 +45,7 @@ def sift():
 
 
 def matches(photo, box, width, k1, d1):
-    """Pairs (point of a drawing, photo point) that look alike, wrong ones among them."""
+    """Pairs (point of a drawing, photo point) that look alike, wrong ones among them, and which of them are far more alike than any other."""
     x0, y0, x1, y1 = box
     m = int(.06 * width)
     x0, y0 = max(x0 - m, 0), max(y0 - m, 0)
@@ -55,13 +55,13 @@ def matches(photo, box, width, k1, d1):
     crop = cv2.resize(crop, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC)
     k2, d2 = sift().detectAndCompute(crop, None)
     if d2 is None or len(k2) < 2:
-        return np.empty((0, 2)), np.empty((0, 2))
-    good = [a for a, b in cv2.BFMatcher().knnMatch(d1, d2, k=2) if a.distance < .75 * b.distance]
+        return np.empty((0, 2)), np.empty((0, 2)), np.zeros(0, bool)
+    good = [(a, a.distance < .75 * b.distance) for a, b in cv2.BFMatcher().knnMatch(d1, d2, k=2) if a.distance < .92 * b.distance]
     if len(good) < 8:
-        return np.empty((0, 2)), np.empty((0, 2))
-    A = np.float32([k1[g.queryIdx] for g in good])
-    B = (np.float32([k2[g.trainIdx].pt for g in good]) + .5) / z - .5 + [x0, y0]
-    return A, B
+        return np.empty((0, 2)), np.empty((0, 2)), np.zeros(0, bool)
+    A = np.float32([k1[g.queryIdx] for g, _ in good])
+    B = (np.float32([k2[g.trainIdx].pt for g, _ in good]) + .5) / z - .5 + [x0, y0]
+    return A, B, np.array([t for _, t in good])
 
 
 def heldout(A, B, folds=5):
@@ -201,8 +201,34 @@ def nearest(code, known):
     return np.where(known, code, to[lab])
 
 
-def parts_of(name, photo, mask, there, inks, k):
-    """The part of each pixel of the photo. there: its place in the garment's picture. mask may hold the trousers too, and its edge wavers."""
+def renewed(photo, before):
+    """The pixels that the try-on changed, as one sheet, or None if before is another picture: all but the clothes comes back as it was."""
+    h, w = photo.shape[:2]
+    if abs(before.shape[1] * h / before.shape[0] / w - 1) > .02:
+        return None
+    soft = lambda im: cv2.cvtColor(cv2.GaussianBlur(im, (0, 0), 1).astype(np.float32) / 255, cv2.COLOR_BGR2LAB)
+    a, b, far = soft(photo), soft(cv2.resize(before, (w, h), interpolation=cv2.INTER_AREA)), lambda b: np.linalg.norm((a - b) * np.float32([.6, 1, 1]), axis=2)
+    try:                                     # it may come back moved by a pixel or two
+        still = cv2.erode((far(b) < 12).astype(np.uint8), np.ones((9, 9)))
+        to = cv2.findTransformECC(a[..., 0], b[..., 0], np.eye(2, 3, dtype=np.float32), cv2.MOTION_TRANSLATION, (3, 50, 1e-4), still, 5)[1]
+        b = cv2.warpAffine(b, to, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    except cv2.error:
+        pass
+    new = cv2.morphologyEx((far(b) > 8).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3)))
+    if new.mean() > .6:
+        return None
+    r = w // 25                              # white on white shows only the marks, as far apart as that
+    new = cv2.morphologyEx(np.pad(new, r), cv2.MORPH_CLOSE, disk(r))[r:-r, r:-r]
+    n, lbl, stats, _ = cv2.connectedComponentsWithStats(new, connectivity=4)
+    if n < 2:
+        return None
+    new = lbl == 1 + stats[1:, cv2.CC_STAT_AREA].argmax()
+    _, lbl, stats, _ = cv2.connectedComponentsWithStats((~new).astype(np.uint8), connectivity=4)
+    return new | (stats[lbl, cv2.CC_STAT_AREA] < r * r)
+
+
+def parts_of(name, photo, mask, there, inks, k, exact=False):
+    """The part of each pixel of the photo. there: its place in the garment's picture. mask may hold the trousers too, and its edge wavers; exact: it is what renewed() found."""
     code = cv2.remap(garment(name)['code'], (there[..., 0] + .25) / 2, (there[..., 1] + .25) / 2, cv2.INTER_NEAREST)
     grown = lambda m, r: cv2.dilate(m.astype(np.uint8), disk(r * k)) > 0
     own, jacket = (code > 0) & (code < 6) & mask, name == 'denim'
@@ -221,7 +247,8 @@ def parts_of(name, photo, mask, there, inks, k):
     # Where the marks are as expected there is the garment, whatever the mask says of a loud print.
     cloth = (code > 0) & (code < 6)
     seen = cv2.morphologyEx((cloth & (far < 12)).astype(np.uint8), cv2.MORPH_OPEN, disk(3 * k))
-    mask = mask | cloth & (cv2.morphologyEx(seen, cv2.MORPH_CLOSE, disk(11 * k)) > 0)     # no hole as small as a mark
+    if not exact:
+        mask = mask | cloth & (cv2.morphologyEx(seen, cv2.MORPH_CLOSE, disk(11 * k)) > 0)     # no hole as small as a mark
     own = cloth & mask
     off = lab - base
     white = (np.hypot(off[..., 1], off[..., 2]) < (6 if jacket else 10)) & (off[..., 0] > np.where(own & (not jacket), -45, -22 if jacket else -32))
@@ -235,19 +262,43 @@ def parts_of(name, photo, mask, there, inks, k):
     else:                                    # close to the edge the colour decides; a rim that the map just misses is cloth too: but only what is thin, or white trousers would come in
         rest = (mask & ~own).astype(np.uint8)
         rim = (rest > 0) & (cv2.morphologyEx(rest, cv2.MORPH_OPEN, disk(22 * k)) == 0) | (grown(mask, 9) & ~mask & white & (off[..., 0] > -20))
-        _, lbl, stats, _ = cv2.connectedComponentsWithStats(((rest > 0) & ~white).astype(np.uint8), connectivity=8)
-        spot = (lbl > 0) & (stats[lbl, cv2.CC_STAT_AREA] < 500 * k * k)     # no larger than a mark
+        other = rest > 0
+        if exact:                            # what is new is cloth, a mark on it, or what the old clothes hid: that looks like what was left alone beside it
+            to = lambda on, s: np.linalg.norm((lab - smooth(lab, on.astype(np.float32), s * k, s * k)) * np.float32([.42, 1, 1]), axis=2)
+            cloth_off, beside, near = to(bare, 20), to(~grown(mask, 4), 14), np.where(grown(~grown(mask, 4), 14), to(~grown(mask, 4), 3), 99)
+            white, rim, other = (cloth_off < np.minimum(beside, 16)) & ((cloth_off < near) | own), (rest > 0) & ((nearest(code, own) != 5) | grown(own, 6)), mask & (beside > 8)      # 5: inside the neck and other edges without a mark to go by
+        other = (other & ~white).astype(np.uint8)
+        if exact:                            # an edge in shade must not tie the marks along it together
+            other = cv2.morphologyEx(other, cv2.MORPH_OPEN, disk(3 * k))
+        _, lbl, stats, _ = cv2.connectedComponentsWithStats(other, connectivity=8)
+        spot = (lbl > 0) & (stats[lbl, cv2.CC_STAT_AREA] < (1600 if exact else 500) * k * k)     # no larger than a mark, or three that touch
+        if exact:
+            # a turned sleeve shows marks that our picture hides at its side, but none below its last row: there is the cuff, a watch, a hand
+            g, high = garment(name), cv2.remap(garment(name)['flat'][..., 1], (there[..., 0] + .25) / 2, (there[..., 1] + .25) / 2, cv2.INTER_NEAREST)
+            row = np.zeros(code.shape, bool)
+            for n in PARTS.values():
+                inked = (g['code'] == n) & (g['ink'][::2, ::2].min(2) < .9)
+                row |= (code == n) & (high < (g['flat'][..., 1][inked].max() + .3 if inked.any() else -99))
+            spot = grown(spot, 3) & mask & grown(inks.min(2) < .95, 70) & (row := nearest(row, np.isin(code, (1, 2, 3))))
+            inks[spot] = np.minimum(inks[spot], .5)      # for wash(): printed here too
         sure = white | (own & (marks | (far < 16))) | spot
-    sure = (own | rim) & sure if jacket else np.where((own & grown(~own, 20)) | (rim & grown(own, 20)), sure, own)
+    sure = (own | rim) & sure if jacket else np.where((own & (grown(~own, 20) | (exact and ~row))) | (rim & grown(own, 70 if exact else 20)), sure, own)
     sure = cv2.morphologyEx(sure.astype(np.uint8), cv2.MORPH_OPEN, disk(3 * k))
     # a mark that runs over the edge, a little off its place, leaves a bite as wide as itself
     p = int(24 * k) + 2
     bite = (cv2.morphologyEx(np.pad(sure, p), cv2.MORPH_CLOSE, disk((8 if jacket else 36) * k))[p:-p, p:-p] > 0) & (own | (False if jacket else rim & (white | spot)))
+    if exact and not jacket:
+        bite &= row | (other == 0)
     own = cv2.GaussianBlur((bite | (sure > 0)).astype(np.float32), (0, 0), 1.3 * k) > .5
-    if jacket:                               # one sheet: no islands in it, none on the jacket
+    if jacket:                               # one sheet: no holes in it, no islands on the jacket
         for v in (False, True):
             _, lbl, stats, _ = cv2.connectedComponentsWithStats((own == v).astype(np.uint8), connectivity=4)
-            own = np.where((lbl > 0) & (stats[lbl, cv2.CC_STAT_AREA] < (150 if v else 500) * k * k), not v, own)
+            own = np.where((lbl > 0) & (stats[lbl, cv2.CC_STAT_AREA] < (max(stats[1:, cv2.CC_STAT_AREA], default=0) if v else 500 * k * k)), not v, own)
+    if jacket and exact:                     # what the old clothes hid at the edge is new too: it looks like what was left alone beside it, not like the jacket
+        kept = (~grown(mask, 4)).astype(np.float32)
+        beside = np.minimum(*(np.linalg.norm((lab - smooth(lab, kept, s * k, s * k)) * np.float32([.42, 1, 1]), axis=2) for s in (14, 4)))
+        hid = cv2.GaussianBlur((grown(~mask, 24) & (beside < blue) & (np.minimum(beside, blue) < 25)).astype(np.float32), (0, 0), 1.5 * k) > .5
+        mask = cv2.morphologyEx((mask & ~hid).astype(np.uint8), cv2.MORPH_OPEN, disk(5 * k)) > 0
     return np.where(own, nearest(np.where(code < 6, code, 0), (code > 0) & (code < 6)), np.where(jacket & (code > 0) & mask, 6, 0)).astype(np.uint8)
 
 
@@ -313,7 +364,10 @@ def wash(photo, cloth, inks, k):
     # The colour of a mark runs far beyond it in a JPEG, and what is left of it between two marks would show as dirt.
     near = grown(printed, 14) & cloth
     calm = np.where(near, cv2.bilateralFilter(light, 0, 5, 3.5 * k), light)
-    new = np.dstack([calm, same_light(lab[..., 1:], light, (cloth & ~grown(printed, 9)).astype(np.float32) + .02 * bare, 26 * k)])
+    pure = cloth & ~grown(printed, 9) & ~grown(hole, 4)
+    if pure.any():                           # nor does a mark away from its place lend its colour
+        pure &= np.linalg.norm(lab[..., 1:] - np.median(lab[pure][:, 1:], 0), axis=2) < 6
+    new = np.dstack([calm, same_light(lab[..., 1:], light, pure.astype(np.float32) + .002 * bare, 40 * k)])
     grain = lab[..., 0] - cv2.GaussianBlur(lab[..., 0], (0, 0), 1.5)
     g = cv2.GaussianBlur(np.random.default_rng(1).normal(0, 1, hole.shape).astype(np.float32), (0, 0), .7)
     new[..., 0] += g / g.std() * (.6 * 1.48 * np.median(np.abs(grain[bare > 0])) if bare.any() else 0)
@@ -324,9 +378,10 @@ def wash(photo, cloth, inks, k):
     return out
 
 
-def fit_garment(photo, mask, name):
-    """photo BGR, mask grey (white = clothes) -> (maps, part of each pixel, fit numbers, clean BGR)."""
-    mask = mask > 127
+def fit_garment(photo, mask, name, before=None):
+    """photo BGR, mask grey (white = clothes), before: the photo without the try-on, if there is one -> (maps, part of each pixel, fit numbers, clean BGR)."""
+    new = None if before is None else renewed(photo, before)
+    mask = mask > 127 if new is None else new
     ys, xs = np.nonzero(mask)
     if len(ys) < 400:
         raise FitError('BAD_MASK', 'We could not find clothes in this photo.', 422)
@@ -346,7 +401,20 @@ def fit_garment(photo, mask, name):
             out[part] = a[keep][u], b[keep][u], pic[keep][u]
         return out
 
-    found = sorted_out(*matches(photo, box, width, g['at'], g['looks']), first=True)
+    A, B, plain = matches(photo, box, width, g['at'], g['looks'])
+    found = sorted_out(A[plain], B[plain], first=True)
+    if len(found['front'][0]) >= 15:         # an arm hangs as it likes: look for a sleeve by itself, about as large as the front is
+        size = lambda m: abs(np.linalg.det(m)) ** .5
+        front = size(np.linalg.lstsq(np.c_[found['front'][2], np.ones(len(found['front'][2]))], found['front'][1], rcond=None)[0][:2])
+        for part in ('left', 'right'):
+            q, on = flat_at(name, A, PARTS[part])
+            if len(found[part][0]) >= 8 or on.sum() < 8:
+                continue
+            cv2.setRNGSeed(0)
+            m, keep = cv2.estimateAffinePartial2D(A[on], B[on].astype(np.float32), method=cv2.RANSAC, ransacReprojThreshold=12 * width / REF_W, maxIters=20000, confidence=.999)
+            keep = np.zeros(on.sum(), bool) if m is None else keep.ravel() > 0
+            if keep.sum() >= 6 and .75 < size(m[:, :2]) / front < 1.25 and abs(np.arctan2(m[1, 0], m[0, 0])) < .7:
+                found[part] = q[on][keep] * PPI, B[on][keep], A[on][keep]
     for _ in range(3):                       # each look reaches further down the sleeves
         A, B = (np.concatenate([v[i] for v in found.values()]).astype(float) for i in (2, 1))
         if len(found['front'][0]) < 15:
@@ -387,7 +455,7 @@ def fit_garment(photo, mask, name):
     m = np.linalg.lstsq(np.c_[inA[0], np.ones(len(inA[0]))], inB[0], rcond=None)[0]
     k = float(abs(np.linalg.det(m[:2])) ** .5 * g['inch'] / 18)     # pixels an inch, against the 18 of REF_W
     inks = cv2.remap(g['ink'], there[..., 0], there[..., 1], cv2.INTER_LINEAR, borderValue=(1, 1, 1))
-    parts = parts_of(name, photo, mask, there, inks, k)
+    parts = parts_of(name, photo, mask, there, inks, k, new is not None)
     for part, n in PARTS.items():
         if part in per and part not in maps:
             parts[parts == n] = 5
@@ -441,7 +509,8 @@ def fit_request(body):
         raise FitError('BAD_MASK', 'The mask of the clothes must be the size of the photo.')
     if body.get('garment') not in GARMENTS:
         raise FitError('BAD_GARMENT', 'We do not know this piece of clothing.')
-    maps, parts, fit, clean = fit_garment(photo, mask, body['garment'])
+    before = None if body.get('before') is None else decode(body['before'], cv2.IMREAD_COLOR, 'The photo before the try-on')
+    maps, parts, fit, clean = fit_garment(photo, mask, body['garment'], before)
     for m in maps.values():
         m['pts'] = np.round(m['pts'], 2).tolist()
     return {'maps': maps, 'parts': 'data:image/png;base64,' + base64.b64encode(cv2.imencode('.png', parts)[1]).decode(), 'fit': fit,

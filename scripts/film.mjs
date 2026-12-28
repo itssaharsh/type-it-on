@@ -40,7 +40,7 @@ const pace = (s) => p.evaluate((s) => { tio.pace = s; }, s), headline = async (s
 // How it works: own clothes, Clothsy's try-on in the marked piece, the marks lift off, the words land. The page does this by itself when it opens; here every step waits for its line. The page rests 1, 1.5, 1.15 and 2.4 times the pace between the steps (tell in src/main.js).
 await scene("open", async () => {
   hand.off = true; if (!worn.length) return hold(4.2); await pace(long("open1")); await caption("One group order. Everybody wears something different.", true); say("open1"); await headline("Clothsy");
-  await pace((long("open2", goes) - 1.2) / 1.5); await said(0); await caption("Clothsy try-on API: POST /tryons, one call for each person", true); say("open2"); await said(); await pace(long("open4") / 1.15);
+  await pace((long("open2", goes) - 1.2) / 1.5); await said(0); await caption("Clothsy try-on API: POST /tryons, one call for each piece", true); say("open2"); await said(); await pace(long("open4") / 1.15);
   await caption("What goes in is our marked " + (alone ? "T-shirt" : "piece") + (took.length ? ". It took " + list(took.map((s) => Math.round(s))) + " seconds; the wait is cut here" : ""), true); say(goes); await headline("The marks"); await pace(long("open5") / 2.4); await said(0);
   await caption("The marks tell where every inch of cloth went", true); say("open4"); await headline("One try-on"); await said(0); await caption("From here on: no further call", true); say("open5"); await said(); await caption(""); await pace(1); await hold(.6);
 }); if (!want.has("open")) { hand.off = true; await p.evaluate(async () => { for (let i = 0; i < 1800; i++) { tio.stage.blind = true; tio.tick(1 / 60); for (let k = 0; k < 6; k++) await null; if (i > 200 && tio.curtain.state === "off" && !tio.telling && !document.body.matches(".covered") && tio.crew.every((f) => f.garment)) break; } }); await p.clock.runFor(100); }
@@ -53,7 +53,7 @@ await scene("closet", async () => { await click('.tag[data-id="raj"]', .7); awai
 // Clothsy's own picture of the finished clothes beside our print.
 await scene("check", async () => {
   if (!(await p.locator("#check").isVisible())) return; say("check"); await go(await top("#check"), 1.4); await caption("The finished clothes: Clothsy’s own picture is right of the line", true); await hold(1.6);
-  for (const i of [0, 3]) { const r = await p.locator(".ck-both").nth(i).boundingBox(), y = r.y + r.height * .74, slide = async (to, s) => { const a = hand.x, f = Math.round(s * FPS); for (let k = 1; k <= f; k++) { hand.x = a + (r.x + r.width * to - a) * ease(k / f); await p.mouse.move(hand.x, y); await frame(); } }; await move(r.x + r.width * .5, y, .6); hand.down = true; await p.mouse.down(); await slide(.08, .8); await slide(.92, 1.2); await slide(.5, .7); await p.mouse.up(); hand.down = false; }
+  const both = await p.locator(".ck-both").count(); for (const i of both > 1 ? [0, both - 1] : [0]) { const r = await p.locator(".ck-both").nth(i).boundingBox(), y = r.y + r.height * .74, slide = async (to, s) => { const a = hand.x, f = Math.round(s * FPS); for (let k = 1; k <= f; k++) { hand.x = a + (r.x + r.width * to - a) * ease(k / f); await p.mouse.move(hand.x, y); await frame(); } }; await move(r.x + r.width * .5, y, .6); hand.down = true; await p.mouse.down(); await slide(.08, .8); await slide(.92, 1.2); await slide(.5, .7); await p.mouse.up(); hand.down = false; }
   await said(1); await caption("");
 });
 await scene("order", async () => {

@@ -3,8 +3,9 @@ import { SIZES } from "./order.js";
 import { PIECES } from "./look.js";
 import { cleanEdge, loadVision, look, maskPng, miss, trim, withPiece } from "./vision.js";
 
-const LONGEST = 1600, MOST = 2.4e6; // JPEG bytes: 3.2 MB as text in a request, and Vercel stops requests at 4.5 MB
-const TRIED = ["tshirt", "kurta", "hoodie", "denim"]; // the pieces with our marks on them: lib/measure
+const LONGEST = 1600, MOST = 1.55e6; // JPEG bytes: two of them are 4.1 MB as text in a request, and Vercel stops requests at 4.5 MB
+const TRIED = ["tshirt", "kurta", "hoodie"]; // the pieces with our marks on them: lib/measure. The jacket takes two try-ons, so it is not for here
+const CLOSED = "Clothsy dresses nobody new right now, so we peg the clothes on you. The others on the page show what a try-on by Clothsy looks like.";
 const NOT_THIS_PHOTO = ["BAD_IMAGE", "TOO_LARGE", "BAD_TYPE", "PHOTO_REJECTED", "FEW_POINTS", "BAD_MASK"];
 
 // next: what the person can do about it: "again", "photo" (choose another one) or "closed"
@@ -88,10 +89,11 @@ export function openAddPhoto({ name = "" } = {}) {
     busy = false;
     ask.hidden = true;
     if (!(e instanceof Stop)) console.error(e);
-    if (e.next === "closed" && shot) { delete shot.agreed; return show("The fitting room is closed.", say("Clothsy takes no photos right now. We can still peg everything on me."), button("Peg it on me", () => join(shot))); }
+    if (e.next === "closed" && shot) { delete shot.agreed; return show("The fitting room is closed.", say(CLOSED), button("Peg them on me", () => join(shot))); }
     const text = e instanceof Stop ? e.message : "Something went wrong here. Please try again.";
-    if (e.next === "photo") show("Not this one.", say(text), button("Choose another photo", choose));
-    else show("Hm, that did not work.", say(text), button("Try again", again));
+    const way = shot ? button("Peg the clothes on me instead", () => join(shot), "ap-quiet") : nameOnly("Just a name, no photo", "ap-quiet"); // there is always a way on to the page
+    if (e.next === "photo") show("Not this one.", say(text), button("Choose another photo", choose), way);
+    else show("Hm, that did not work.", say(text), button("Try again", again), way);
   }
 
   const nameOnly = (text, className) => button(text, () => { me.replaceChildren(); emptyShirt(); label(false); }, className);
@@ -132,7 +134,7 @@ export function openAddPhoto({ name = "" } = {}) {
       if (wrong) throw new Stop(wrong, "photo");
       standIn(me, picture, seen);
       const shot = { blob, seen, key: crypto.randomUUID() }; live.textContent = "Your photo works.";
-      if (await free) agree(shot); else label(true, shot);
+      if (await free) agree(shot); else { label(true, shot); step.append(say(CLOSED, "ap-small")); }
     } catch (e) { failed(e, () => check(file)); } finally { clearTimeout(slow); }
   }
 
@@ -173,7 +175,7 @@ export function openAddPhoto({ name = "" } = {}) {
   async function dress(shot) {
     busy = true;
     const title = "Off to the fitting room.", sub = say(""), sew = el("div", { className: "ap-sew" });
-    show(title, sub, sew, say("AI try-on by Clothsy, from your photo. About 20 seconds.", "ap-small"));
+    show(title, sub, sew, say("AI try-on by Clothsy, from your photo. Mostly 20 seconds, sometimes a minute.", "ap-small"));
     const tell = (big, small) => { step.querySelector("h2").textContent = big; sub.textContent = small; live.textContent = big + " " + small; };
     me.classList.add("ap-busy");
     let second;
@@ -197,8 +199,8 @@ export function openAddPhoto({ name = "" } = {}) {
       const { blob, picture } = shot.worn, seen = (shot.wornSeen ??= await look(picture));
       if (seen.count !== 1) throw new Stop("The try-on came back without a clear person in it. Another photo will do better.", "photo");
       standIn(me, picture, seen);
-      const { maps, parts, fit, clean } = await call("/api/fit", { image: await dataUrl(blob), mask: await dataUrl(await maskPng(seen.clothes, seen.w, seen.h)), garment: piece });
-      const found = blobOf(parts); withPiece(seen.person, await createImageBitmap(found), seen.w, seen.h);
+      const { maps, parts, fit, clean } = await call("/api/fit", { image: await dataUrl(blob), mask: await dataUrl(await maskPng(seen.clothes, seen.w, seen.h)), garment: piece, before: await dataUrl(shot.blob) });
+      const found = blobOf(parts); withPiece(seen.person, await createImageBitmap(found), seen.w, seen.h, picture, { picture: await createImageBitmap(shot.blob), person: shot.seen.person });
       const cut = await maskPng(seen.person, seen.w, seen.h), edged = await createImageBitmap(cut), plain = await trim(await createImageBitmap(blobOf(clean)), edged), jpeg = (im) => { const c = canvas(seen.w, seen.h); c.getContext("2d").drawImage(im, 0, 0); return new Promise((k) => c.toBlob(k, "image/jpeg", .94)); };
       person = {
         id: crypto.randomUUID(), name, size, wear: piece, photo: [seen.w, seen.h], ...(await before(shot)), tryonSeconds: shot.seconds, agreed: shot.agreed,

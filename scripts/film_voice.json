@@ -1,6 +1,6 @@
 {
   "open1": {"says": "One person orders for the whole group, and everybody wears something different.", "seconds": 4.49},
-  "open2": {"says": "So we call the Clothsy try on API once for each person.", "seconds": 4.03},
+  "open2": {"says": "So we call the Clothsy try on API once for each piece they wear.", "seconds": 4.28},
   "open3": {"says": "What it puts on them is our own marked piece: a jacket, a hoodie, a kurta, a T-shirt.", "seconds": 5.16},
   "open3one": {"says": "What it puts on them is our own marked T-shirt.", "seconds": 2.66},
   "open4": {"says": "The marks tell us where every inch of cloth went. Then they come off.", "seconds": 4.37},
@@ -12,7 +12,7 @@
   "places": {"says": "Sleeves only. Another ink. Black cloth.", "seconds": 3.96},
   "inks": {"says": "Another ink. Black cloth.", "seconds": 2.42},
   "surprise": {"says": "Or let the page decide.", "seconds": 1.63},
-  "check": {"says": "We also ask Clothsy for the finished clothes. Our print is left of the line, their picture is right of it.", "seconds": 7.18},
+  "check": {"says": "And here is one finished T-shirt from Clothsy itself. Our print is left of the line, their picture is right of it.", "seconds": 7.61},
   "order": {"says": "Then names, sizes, the order list, and a print file for any print shop.", "seconds": 4.56},
   "end": {"says": "One try-on, then every design. Type It On.", "seconds": 3.7}
 }

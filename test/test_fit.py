@@ -67,6 +67,17 @@ class Garments(unittest.TestCase):
     def test_denim(self):                    # the T-shirt under the jacket has no sleeve to see
         self.check('denim', {'front'})
 
+    def test_before(self):                   # the photo from before the try-on tells what is new, so a poor mask of the clothes does no harm
+        photo, mask, _ = hung('tshirt')
+        ground = np.random.default_rng(1).integers(60, 140, (photo.shape[0] // 8 + 1, photo.shape[1] // 8 + 1, 3)).astype(np.uint8)
+        ground = cv2.resize(ground, photo.shape[1::-1], interpolation=cv2.INTER_CUBIC)
+        after = np.where(mask[..., None] > 0, photo, ground)
+        maps, parts, _, clean = fit.fit_garment(after, np.zeros_like(mask), 'tshirt', ground)
+        self.assertEqual(set(maps), {'front', 'left', 'right'})
+        both = ((parts > 0) & (mask > 0)).sum() / ((parts > 0) | (mask > 0)).sum()
+        self.assertGreater(both, .97)
+        self.assertTrue(np.array_equal(clean[parts == 0], after[parts == 0]))
+
     def test_sleeve_without_marks(self):     # is left out and says so, the shirt still counts
         photo, mask, _ = hung('tshirt', blank=2)
         maps, parts, numbers, _ = fit.fit_garment(photo, mask, 'tshirt')

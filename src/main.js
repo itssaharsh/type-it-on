@@ -94,7 +94,7 @@ async function tell(on, first = false) {
   for (const f of on) { f.under = f.plain; f.under.place(f.at, true); f.pull.value.set(f.y - 1.95 * f.torso * f.s, 1); f.under.pull.value.set(f.pull.value.x, -1); scene.add(f.under.group); }
   if (!first) { await hem(false); if (over()) return; } else for (const f of on) { f.pull.value.x = f.y + 9; f.under.pull.value.x = f.y + 9; }
   print(BLANK, true); on.forEach((f, i) => { f.print.u.dyed.value = 0; if (tries[i].measured) f.marks = new Marks(f, tries[i]); }); await rest(first ? 1 : .5); if (over()) return;
-  head("Clothsy dresses them once."); on.forEach((f) => { const s = personOf(f).worn[f.garment.name].seconds; if (s) $('.tag[data-id="' + f.who.id + '"]').lastChild.textContent = "in " + Math.round(s) + " seconds"; }); await hem(true); await rest(1.5); if (over()) return;
+  head("Clothsy dresses them once."); on.forEach((f) => { const s = personOf(f).worn[f.garment.name].seconds; if (s) $('.tag[data-id="' + f.who.id + '"]').lastChild.textContent = Math.round(s) + " seconds"; }); await hem(true); await rest(1.5); if (over()) return;
   head("The marks come off."); for (const f of on) if (f.marks) if (calm()) f.marks.group.visible = false; else f.marks.going = true; await rest(1.15); if (over()) return;
   if (first && on.length < crew.length) { untell(); return show(look.now, shown); }   // the others get theirs behind the big cloth
   head(); const bare = { ...look.now, pattern: null, place: "all" }, dye = (k) => { if (!over()) for (const f of on) { f.print.u.dyed.value = k; f.garment.stale = true; } };

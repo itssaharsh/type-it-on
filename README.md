@@ -8,13 +8,15 @@ Made for HackTheFashion Global'26, track Try-On Commerce, with the Clothsy AI tr
 
 ## One try-on, then every design
 
-A Clothsy try-on takes 15 to 21 seconds (six timed runs, median 17) and one credit. Ten ideas on six people would be 60 of them, and nobody waits for that while arguing about a joke.
+A Clothsy try-on takes about 19 seconds and one credit (13 timed runs: twelve took 15 to 21 seconds, one took 51). Ten ideas on six people would be 60 of them, and nobody waits for that while arguing about a joke.
 
 So our try-on does not ask for a design. It asks Clothsy to put the person into our own measuring clothes: a white T-shirt, kurta or hoodie, or a denim jacket over a white T-shirt, covered with small marks, no two alike. In Clothsy's picture we find the marks again. They tell where every inch of the cloth went, through every fold. We take them off and keep the map. From then on every word, colour and design is drawn on that picture in the browser, at once, with no further call. Ten ideas on six people: 6 try-ons.
 
+The four people on the page were dressed this way: Jem's T-shirt and Joey's kurta took 19 seconds each, Harsh's hoodie 51. Raj's jacket took two calls and 39 seconds, first the marked T-shirt, then the jacket over it. The page and the film show Clothsy's own recorded answers for these photos, with the waiting time cut; the seconds on screen are the measured ones.
+
 ```
 photo  ->  Clothsy puts on the marked piece  ->  the marks become a map, and come off  ->  any design, live
-                    once a person                                                             as fast as you type
+                    one call a piece                                                          as fast as you type
 ```
 
 For the finished clothes Clothsy can be asked once more. The page then puts its picture beside our print, with a line to slide and the difference between the two in millimetres of cloth.
@@ -23,7 +25,7 @@ For the finished clothes Clothsy can be asked once more. The page then puts its 
 |---|---|---|
 | Is there exactly one person, facing us, seen well? | browser | MediaPipe pose and segmentation; the photo stays on the device |
 | Try-on in the marked piece | server, `api/tryon.js` | Clothsy `/images` and `/tryons`, polling, an idempotency key, so that a retry is never paid twice |
-| Find the marks, make the map, take the marks off | server, `api/fit.py`, `lib/fit.py` | SIFT matches, optical flow, a thin plate spline, OpenCV |
+| Find the marks, make the map, take the marks off | server, `api/fit.py`, `lib/fit.py` | the photo from before the try-on (what changed is the garment), SIFT matches, optical flow, a thin plate spline, OpenCV |
 | Draw the design on the clothes in the picture | browser, `src/worn.js` | WebGL, three.js |
 | Clothsy's own picture of the finished clothes | `scripts/check.mjs` | Clothsy again; correlation of the two prints |
 
@@ -34,7 +36,7 @@ The measuring clothes are ours too: cut flat, sewn and hung by a cloth solver (`
 - Type, and the letters land on everybody. Hindi and emoji work.
 - 25 cloth designs, all drawn by us, in five places: all over, chest, back, sleeve, edge. Your own picture or a drawing works as well.
 - Nine pieces of clothing. Press a name and give that person another one.
-- Add yourself with a photo. When the fitting room is open, Clothsy dresses you; without it, the clothes are pegged on you.
+- Add yourself with a photo. When the fitting room is open, Clothsy dresses you in a T-shirt, a kurta or a hoodie; without it, the clothes are pegged on you, and the page says so.
 - Names, sizes, an order list (CSV), a print file with outlines for each piece, a picture for the group chat, and a link that holds the design and never the people.
 
 Whoever has a Clothsy try-on wears the design in that picture. For everybody else, and for the pieces and the back that no try-on shows, our own 3D clothes hang on pegs in front of them. The page never calls those a try-on.

@@ -1,7 +1,7 @@
 // node scripts/cut.mjs raj [checks]: cuts the person out of the pictures in people/raj with src/vision.js in Chrome. Writes to public/people/raj the cuts (white = person), the mask of all clothes in the measuring try-on, and the pictures themselves with clean edges, nothing of the place behind the person and the AI label inside. people/raj/look.json keeps where shoulders and hips are.
 // With a second folder: the cut person on red and on blue at 2x, to look at. Needs public/vision (scripts/get-models.sh).
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join, extname, basename } from "node:path";
+import { join, extname, basename, dirname } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
@@ -27,7 +27,7 @@ try {
     const url = new URL(route.request().url()), file = url.pathname;
     if (url.hostname !== "localhost") return route.abort();
     if (file === "/") return route.fulfill({ contentType: "text/html", body: "<!doctype html>" });
-    const body = file === "/v.js" ? js : readFileSync(file.startsWith("/vision/") ? join("public", file) : join(file === "/parts.png" ? to : dir, basename(file)));
+    const body = file === "/v.js" ? js : readFileSync(file.startsWith("/vision/") ? join("public", file) : file === "/parts.png" ? join(to, file) : file === "/was.png" ? join(dirname(dir), "before.png") : file === "/was-cut.png" ? join(dirname(to), "cut-before.png") : join(dir, basename(file)));
     return route.fulfill({ contentType: types[extname(file)] ?? "application/octet-stream", body });
   });
   await page.goto("http://localhost/");
@@ -37,7 +37,11 @@ try {
       const text = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
       const picture = await createImageBitmap(await (await fetch("/" + photo)).blob()), t = performance.now(), found = await look(picture), { w, h, person } = found, ms = Math.round(performance.now() - t);
       if (miss(found)) throw new Error(photo + ": " + miss(found));
-      if (parts) withPiece(person, await createImageBitmap(await (await fetch("/" + parts)).blob()), w, h);
+      if (parts) {                           // on a try-on: what Clothsy left alone keeps the cut of the photo before
+        const [on, was, cut] = await Promise.all(["parts", "was", "was-cut"].map(async (f) => createImageBitmap(await (await fetch("/" + f + ".png")).blob()))), c = new OffscreenCanvas(cut.width, cut.height).getContext("2d");
+        c.drawImage(cut, 0, 0);
+        withPiece(person, on, w, h, picture, { picture: was, person: c.getImageData(0, 0, cut.width, cut.height).data.filter((_, i) => i % 4 === 0) });
+      }
       const mask = text(person), more = { clothes: text(found.clothes), landmarks: found.landmarks };
       const one = new OffscreenCanvas(w, h), x = one.getContext("2d"), both = new OffscreenCanvas(w * 4, h * 2), y = both.getContext("2d");
       x.drawImage(picture, 0, 0);
@@ -50,7 +54,7 @@ try {
       if (!wantLook) return { mask, ...more, w, h, ms, only };
       ["#d3190f", "#1735c4"].forEach((ink, i) => { y.fillStyle = ink; y.fillRect(w * 2 * i, 0, w * 2, h * 2); y.drawImage(one, w * 2 * i, 0, w * 2, h * 2); });
       return { mask, ...more, w, h, ms, only, look: await jpeg(both, 0.9) };
-    }, [photo, !!checks, ["clean.jpg", "final.jpg"].includes(photo) && existsSync(join(to, "parts.png")) && "parts.png"]);
+    }, [photo, !!checks, ["clean.jpg", "measured.jpg"].includes(photo) && existsSync(join(to, "parts.png"))]);
     writeFileSync(join(to, out), greyPng(Buffer.from(mask, "base64"), w, h));
     writeFileSync(join(to, photo.replace(".png", ".jpg")), withAiLabel(Buffer.from(only, "base64"), photo === "before.png" ? { description: "Sample picture made with AI", credit: "Google AI" } : { description: "AI-generated try-on on a sample picture made with AI", credit: "Google AI, Clothsy AI" }));
     if (photo === "measured.jpg") writeFileSync(join(to, "mask.png"), greyPng(Buffer.from(clothes, "base64"), w, h));

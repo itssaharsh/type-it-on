@@ -1,1 +1,1 @@
-{"id":"joey","name":"Joey","size":"M","wear":"kurta","sample":true,"before":"before.jpg","cutBefore":"cut-before.png","landmarks":[[491.1,434.7],[278.2,438.2],[443.6,745.8],[325.6,750.4]]}
+{"id":"joey","name":"Joey","size":"M","wear":"kurta","sample":true,"before":"before.jpg","cutBefore":"cut-before.png","landmarks":[[491.1,434.7],[278.2,438.2],[443.6,745.8],[325.6,750.4]],"worn":{"kurta":{"landmarks":[[499.6,441.9],[278.2,441.9],[445.4,776.2],[320.5,770]],"points":592,"heldOutPx":0.64,"seconds":18.63}}}

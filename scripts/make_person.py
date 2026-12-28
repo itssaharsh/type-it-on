@@ -19,7 +19,7 @@ for piece in fit.GARMENTS:
         continue
     im = cv2.imread(a + '/measured.jpg')
     try:
-        maps, parts, numbers, clean = fit.fit_garment(im, cv2.imread(b + '/mask.png', cv2.IMREAD_GRAYSCALE), piece)
+        maps, parts, numbers, clean = fit.fit_garment(im, cv2.imread(b + '/mask.png', cv2.IMREAD_GRAYSCALE), piece, cv2.imread(src + '/before.png'))
     except fit.FitError as e:                # then the piece stays on its pegs
         print(who, piece, e.code, e.fit)
         continue

@@ -1,4 +1,4 @@
-"""POST /api/fit {image, mask, garment} -> {maps, parts, fit, clean}. The work is in lib/fit.py. The photo is not kept."""
+"""POST /api/fit {image, mask, garment, before?} -> {maps, parts, fit, clean}. The work is in lib/fit.py. The photo is not kept."""
 import json, os, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 

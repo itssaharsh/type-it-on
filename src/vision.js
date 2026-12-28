@@ -167,8 +167,19 @@ export function miss({ count, body, turn, w, h }) {
   return "";
 }
 
-/** The person with the piece that was found on them: where our marks were read there is cloth, whatever the model thinks of a loud print. parts: the picture /api/fit gives. Changes person. */
-export function withPiece(person, parts, w, h) { const x = canvas(w, h); x.drawImage(parts, 0, 0); const d = x.getImageData(0, 0, w, h).data; for (let i = 0; i < person.length; i++) if (d[i * 4]) person[i] = 255; return person; }
+/** The person with the piece that was found on them: where our marks were read there is cloth, whatever the model thinks of a loud print. parts: the picture /api/fit gives.
+ *  What the try-on (after) left as it was keeps the cut of the photo before it: {picture, person}. Changes person. */
+export function withPiece(person, parts, w, h, after, before) {
+  const pixels = (picture, filter = "none") => { const x = canvas(w, h); x.filter = filter; x.drawImage(picture, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+  const cloth = pixels(parts), [a, b] = before?.person.length === person.length ? [after, before.picture].map((p) => pixels(p, "blur(2px)")) : [];
+  const changed = a && person.map((_, i) => (Math.abs(a[i * 4] - b[i * 4]) + Math.abs(a[i * 4 + 1] - b[i * 4 + 1]) + Math.abs(a[i * 4 + 2] - b[i * 4 + 2]) < 30 ? 0 : 255));
+  if (a) { const x = canvas(w, h), d = x.createImageData(w, h); changed.forEach((v, i) => { d.data[i * 4 + 3] = v; }); x.putImageData(d, 0, 0); const wide = pixels(x.canvas, "blur(4px)"); changed.forEach((_, i) => { changed[i] = wide[i * 4 + 3] > 40; }); } // a speck that looks the same inside what changed is chance
+  const use = a && changed.reduce((n, v) => n + v, 0) < .6 * changed.length; // another picture altogether: no use
+  const x = canvas(w, h), d = x.createImageData(w, h); for (let i = 3; i < cloth.length; i += 4) d.data[i] = cloth[i - 3] ? 255 : 0;
+  x.putImageData(d, 0, 0); const soft = pixels(x.canvas, "blur(1.8px)"); // no saw teeth along the cloth
+  for (let i = 0; i < person.length; i++) person[i] = Math.max(Math.min(255, (soft[i * 4 + 3] - 76) * 2.5), use && !changed[i] ? before.person[i] : person[i]);
+  return person;
+}
 
 /** A mask from look() as a grey PNG, white = person or shirt. */
 export function maskPng(mask, w, h) {

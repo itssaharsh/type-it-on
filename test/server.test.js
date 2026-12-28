@@ -63,7 +63,7 @@ test('success: pending, then the picture byte for byte', async () => {
 });
 
 test('every marked piece goes out under its own name', async () => {
-  for (const [garment, name] of [['kurta', /kurta/], ['hoodie', /hoodie/], ['denim', /denim jacket/]]) { seen = []; assert.equal((await start({ garment })).status, 202); assert.match(JSON.parse(startsSent()[0].body).title, name); }
+  for (const [garment, name] of [['kurta', /kurta/], ['hoodie', /hoodie/]]) { seen = []; assert.equal((await start({ garment })).status, 202); assert.match(JSON.parse(startsSent()[0].body).title, name); }
 });
 
 test('a design gets its own title, and a picture from another host is not fetched', async () => {

@@ -1,1 +1,1 @@
-{"id":"harsh","name":"Harsh","size":"XL","wear":"hoodie","sample":true,"before":"before.jpg","cutBefore":"cut-before.png","landmarks":[[499.7,459],[275.1,457.5],[445.8,787.2],[319.9,790.5]]}
+{"id":"harsh","name":"Harsh","size":"XL","wear":"hoodie","sample":true,"before":"before.jpg","cutBefore":"cut-before.png","landmarks":[[499.7,459],[275.1,457.5],[445.8,787.2],[319.9,790.5]],"worn":{"hoodie":{"landmarks":[[501.8,454.6],[277.7,443.6],[441.7,792.3],[313.2,786]],"points":388,"heldOutPx":0.68,"seconds":51.14}}}
