@@ -31,7 +31,7 @@ try {
     return route.fulfill({ contentType: types[extname(file)] ?? "application/octet-stream", body });
   });
   await page.goto("http://localhost/");
-  for (const [photo, out] of [["clean.jpg", "cut.png"], ["before.png", "cut-before.png"], ["clothsy.jpg", "cut-clothsy.png"], ["measured.jpg", "cut-measured.png"]].filter(([f]) => existsSync(join(dir, f)))) {
+  for (const [photo, out] of [["clean.jpg", "cut.png"], ["before.png", "cut-before.png"], ["clothsy.jpg", "cut-clothsy.png"], ["measured.jpg", "cut-measured.png"], ["final.jpg", "cut-final.png"]].filter(([f]) => existsSync(join(dir, f)))) {
     const { mask, clothes, landmarks, w, h, look, ms, only } = await page.evaluate(async ([photo, wantLook, parts]) => {
       const { look, miss, cleanEdge, withPiece } = await import("/v.js");
       const text = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
@@ -50,7 +50,7 @@ try {
       if (!wantLook) return { mask, ...more, w, h, ms, only };
       ["#d3190f", "#1735c4"].forEach((ink, i) => { y.fillStyle = ink; y.fillRect(w * 2 * i, 0, w * 2, h * 2); y.drawImage(one, w * 2 * i, 0, w * 2, h * 2); });
       return { mask, ...more, w, h, ms, only, look: await jpeg(both, 0.9) };
-    }, [photo, !!checks, photo === "clean.jpg" && existsSync(join(to, "parts.png")) && "parts.png"]);
+    }, [photo, !!checks, ["clean.jpg", "final.jpg"].includes(photo) && existsSync(join(to, "parts.png")) && "parts.png"]);
     writeFileSync(join(to, out), greyPng(Buffer.from(mask, "base64"), w, h));
     writeFileSync(join(to, photo.replace(".png", ".jpg")), withAiLabel(Buffer.from(only, "base64"), photo === "before.png" ? { description: "Sample picture made with AI", credit: "Google AI" } : { description: "AI-generated try-on on a sample picture made with AI", credit: "Google AI, Clothsy AI" }));
     if (photo === "measured.jpg") writeFileSync(join(to, "mask.png"), greyPng(Buffer.from(clothes, "base64"), w, h));

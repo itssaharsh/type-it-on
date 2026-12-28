@@ -222,10 +222,11 @@ export class Letters {
     const at = typeof to === "function" ? to : () => to, t = at(), x = t.x + (random() - .5) * 1.2, size = t.size * 1.5, low = this.under(t.y);
     this.flying.push({ c, face, at, onLand, t: -delay / 1000, size: 0, tone: 1, p: new THREE.Vector3(), q: new THREE.Quaternion(), from: { x, y: low + (low ? 1.7 : this.top(x)) - size * .45, z: 1.2, size, q: spin(random() - .5, random() - .5, (random() - .5) * 3) } });
   }
-  peel({ c, face = "iron", at }) {
+  /** many: a whole line goes at once; it has to be out of the way before the next one lands. */
+  peel({ c, face = "iron", at, many }) {
     if (fonts[face] && !outline(c, face)) return;                              // our felt letters have no Hindi and no emoji: nothing to fall
     const y = at.y - this.floors[0];
-    this.loose.push({ c, face, low: this.under(at.y), mode: "off", t: 0, off: .12 + random() * .1, at: { ...at, y }, size: at.size, tone: .9 + random() * .2, p: new THREE.Vector3(at.x, y, at.z), q: spin(0, 0, at.rz ?? 0), v: [(random() - .5) * 3, random() * 1.2, .5 + random()], w: [.5 + random() * 2.5, (random() - .5) * 4, (random() - .5) * 8] });
+    this.loose.push({ c, face, low: this.under(at.y), mode: "off", t: 0, off: many ? .05 + random() * .06 : .12 + random() * .1, at: { ...at, y }, size: at.size, tone: .9 + random() * .2, p: new THREE.Vector3(at.x, y, at.z), q: spin(0, 0, at.rz ?? 0), v: [(random() - .5) * 3, many ? -3 - random() * 3 : random() * 1.2, .5 + random()], w: [.5 + random() * 2.5, (random() - .5) * 4, (random() - .5) * 8] });
     const up = this.loose.filter((l) => l.mode !== "sink");     // at most CAP lie loose, the oldest sinks away
     for (const l of up.slice(0, max(0, up.length - CAP))) { if (l.body) this.world.removeRigidBody(l.body); Object.assign(l, { body: null, mode: "sink", t: 0, was: l.size }); }
   }

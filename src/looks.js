@@ -17,4 +17,6 @@ export const LOOKS = [
   { pattern: "checker", ink: black, cloth: "white", place: "sleeve", wear: ["hoodie", "oversized", "polo", "tshirt"] },
   { pattern: "ikat", ink: plum, cloth: "sand", place: "all", wear: ["kurta", "denim", "nehru", "shirt"] },
 ];
-export const LINES = ["Sorry we’re late", "Not with them", "Here for the cake", "Bride side only", "Goa gang 2027", "Who paid for this"];
+/** What everybody wears when the page opens; Clothsy has drawn this one too (scripts/check.mjs). */
+export const OPENING = { text: "Sorry we’re late", face: "iron", ink: tomato, cloth: "white", pattern: "booti", place: "all" };
+export const LINES = [OPENING.text, "Not with them", "Here for the cake", "Bride side only", "Goa gang 2027", "Who paid for this"];

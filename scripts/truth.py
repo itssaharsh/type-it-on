@@ -1,5 +1,6 @@
 """Truth without Clothsy: the measuring garments, swung, turned and warped, laid on the sample people, where the place of every point is known.
 python scripts/truth.py jobs > jobs.json; node scripts/measure.mjs RAW "$(cat jobs.json)"; python scripts/truth.py RAW MARKS OUT
+With "jobs finished" and - for MARKS: only the pictures, in the finished design (scripts/check.mjs measures our print against them).
 RAW: what measure.mjs drew. MARKS: the folder scripts/measure.py ran on. OUT gets the pictures, truth.json the errors: they show people, so it stays off the laptop's shared folders."""
 import json, os, sys, time
 
@@ -40,8 +41,11 @@ def dressed(raw, marks, name, seed=0, noise=2.5, quality=90, blur=0.):
     photo = cv2.imread(os.path.join(ROOT, 'people', who, 'before.png'))
     body = cv2.imread(os.path.join(ROOT, 'public/people', who, 'cut-before.png'), 0) > 127
     blank, code, flat = measure.raw(os.path.join(raw, name))
-    with np.load(os.path.join(marks, name + '-marks.npz')) as z:
-        light = measure.printed(blank, code, flat, {int(k): z[k] for k in z})
+    if marks == '-':                         # drawn with the finished design on it
+        light = measure.to_linear[blank]
+    else:
+        with np.load(os.path.join(marks, name + '-marks.npz')) as z:
+            light = measure.printed(blank, code, flat, {int(k): z[k] for k in z})
     rnd = np.random.default_rng(seed)
     h, w = code.shape
     gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
@@ -104,7 +108,7 @@ def errors(maps, parts, code, flat):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'jobs':
-        sys.exit(print(json.dumps(jobs())))
+        sys.exit(print(json.dumps([{**j, 'look': 'finished' in sys.argv} for j in jobs()])))
     raw, marks, to = sys.argv[1:4]
     names = sys.argv[4].split(',') if len(sys.argv) > 4 else fit.GARMENTS
     os.makedirs(to, exist_ok=True)
@@ -112,6 +116,8 @@ if __name__ == '__main__':
     for name in names:
         photo, mask, code, flat = dressed(raw, marks, name)
         cv2.imwrite(os.path.join(to, name + '-photo.png'), photo)
+        if marks == '-':
+            continue
         cv2.imwrite(os.path.join(to, name + '-mask.png'), mask)
         t = time.time()
         maps, parts, numbers, clean = fit.fit_garment(photo, mask, name)
