@@ -1,11 +1,11 @@
 // node scripts/fake-clothsy.mjs [port]: stands in for the try-on service, so that tests cost no credit.
-// It answers the measuring shirt with people/raj/measured.jpg and a finished design with clothsy.jpg (PERSON: whose). Use: CLOTHSY_BASE=http://127.0.0.1:8499 CLOTHSY_API_KEY=fake LIVE=on node scripts/dev.mjs
+// It answers with a try-on in the same marked piece that is there already (people/ID/PIECE/measured.jpg). Use: CLOTHSY_BASE=http://127.0.0.1:8499 CLOTHSY_API_KEY=fake LIVE=on node scripts/dev.mjs
 // SECONDS_EACH: how long a try-on takes (4). CREDITS (13). ANSWER: ok, reject (two people in the photo) or fail.
 import http from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
-const port = Number(process.argv[2] || 8499), { SECONDS_EACH = 4, CREDITS = 13, ANSWER = "ok", PERSON = "raj" } = process.env;
-const saved = (name) => readFileSync(new URL("../people/" + PERSON + "/" + name, import.meta.url)), pictures = { measuring: saved("measured.jpg"), design: saved("clothsy.jpg") };
+const port = Number(process.argv[2] || 8499), { SECONDS_EACH = 4, CREDITS = 13, ANSWER = "ok" } = process.env;
+const people = new URL("../people/", import.meta.url), saved = (piece) => { const id = readdirSync(people).find((id) => existsSync(new URL(id + "/" + piece + "/measured.jpg", people))); return readFileSync(new URL(id + "/" + piece + "/measured.jpg", people)); }, kindOf = (body) => ["kurta", "hoodie", "denim"].find((k) => body.includes(k)) ?? "tshirt";
 const jobs = new Map(); // idempotency key -> {id, ready}
 let credits = Number(CREDITS), images = 0;
 
@@ -14,15 +14,15 @@ http.createServer(async (req, res) => {
   for await (const c of req) parts.push(c);
   const body = Buffer.concat(parts), path = req.url.replace("/api/v1", ""), send = (status, json) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(json));
   console.log(req.method, path, body.length);
-  const wanted = /^\/(measuring|design)\.jpg$/.exec(path)?.[1];
-  if (wanted) return res.writeHead(200, { "Content-Type": "image/jpeg" }).end(pictures[wanted]);
+  const wanted = /^\/(tshirt|kurta|hoodie|denim)\.jpg$/.exec(path)?.[1];
+  if (wanted) return res.writeHead(200, { "Content-Type": "image/jpeg" }).end(saved(wanted));
   if (!req.headers.authorization) return send(401, { message: "No key" });
   if (path === "/account") return send(200, { credits, scope: "account" });
   if (path === "/images") return send(201, { id: "img_" + ++images });
   if (path === "/tryons" && req.method === "POST") {
     const key = req.headers["idempotency-key"];
     if (ANSWER === "reject") return send(422, { code: "PERSON_PHOTO_REJECTED", message: "The photo must clearly show exactly one adult." });
-    if (!jobs.has(key)) { credits--; jobs.set(key, { id: "job-" + (jobs.size + 1), ready: Date.now() + SECONDS_EACH * 1000, kind: body.includes("printed text") ? "design" : "measuring" }); }
+    if (!jobs.has(key)) { credits--; jobs.set(key, { id: "job-" + (jobs.size + 1), ready: Date.now() + SECONDS_EACH * 1000, kind: kindOf(body) }); }
     return send(202, { id: jobs.get(key).id, status: "pending" });
   }
   const job = [...jobs.values()].find((j) => path === "/tryons/" + j.id);

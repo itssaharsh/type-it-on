@@ -33,12 +33,11 @@ try {
   await page.goto("http://localhost/");
   for (const [photo, out] of [["clean.jpg", "cut.png"], ["before.png", "cut-before.png"], ["clothsy.jpg", "cut-clothsy.png"], ["measured.jpg", "cut-measured.png"]].filter(([f]) => existsSync(join(dir, f)))) {
     const { mask, clothes, landmarks, w, h, look, ms, only } = await page.evaluate(async ([photo, wantLook, parts]) => {
-      const { look, miss, cleanEdge } = await import("/v.js");
+      const { look, miss, cleanEdge, withPiece } = await import("/v.js");
       const text = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
       const picture = await createImageBitmap(await (await fetch("/" + photo)).blob()), t = performance.now(), found = await look(picture), { w, h, person } = found, ms = Math.round(performance.now() - t);
       if (miss(found)) throw new Error(photo + ": " + miss(found));
-      // Where the piece was found, there is the person, whatever the model thinks of a loud print.
-      if (parts) { const c = new OffscreenCanvas(w, h).getContext("2d"); c.drawImage(await createImageBitmap(await (await fetch("/" + parts)).blob()), 0, 0); c.getImageData(0, 0, w, h).data.forEach((v, i) => { if (i % 4 === 0 && v) person[i / 4] = 255; }); }
+      if (parts) withPiece(person, await createImageBitmap(await (await fetch("/" + parts)).blob()), w, h);
       const mask = text(person), more = { clothes: text(found.clothes), landmarks: found.landmarks };
       const one = new OffscreenCanvas(w, h), x = one.getContext("2d"), both = new OffscreenCanvas(w * 4, h * 2), y = both.getContext("2d");
       x.drawImage(picture, 0, 0);

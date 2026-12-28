@@ -76,7 +76,7 @@ const tries = new Map(); function tried(p, name) {
 /** Where Clothsy has dressed them in this piece they wear it as soon as it has reached them, and the design is printed on the cloth in that picture. It shows the front only. */
 async function putOn(f, after = 0) {
   const { garment: g } = f, w = await tried(people.find((p) => p.id === f.who.id), g?.name); if (!w) return; if (after) await wait(after); if (f.garment !== g || back || !crew.includes(f)) return;
-  const on = new Figure(new Worn(stage.gl, { ...w, ...SHARED }), w); Object.assign(on, { who: f.who, slot: f.slot, plain: f }); on.garment = new OnThem(g.name, on.print, on); on.garment.print(shown, words, on.who); on.place(f.at, true); if (after) on.thump(0, .8);
+  const on = new Figure(new Worn(stage.gl, { ...w, ...SHARED, sharp: W < 760 ? 1 : 2 }), w); Object.assign(on, { who: f.who, slot: f.slot, plain: f }); on.garment = new OnThem(g.name, on.print, on); on.garment.print(shown, words, on.who); on.place(f.at, true); if (after) on.thump(0, .8);
   crew[crew.indexOf(f)] = on; scene.add(on.group); g.dispose(); f.garment = null; scene.remove(f.group); document.body.classList.add("worn");
 }
 function takeOff(on) { const f = on.plain; crew[crew.indexOf(on)] = f; f.slot = on.slot; scene.add(f.group); f.place(on.at, true); on.garment.dispose(); document.body.classList.toggle("worn", crew.some((c) => c.garment?.on)); return f; }
@@ -106,7 +106,7 @@ others.addEventListener("click", async () => {
 });
 function recast() { castAll(); layout(); for (const b of document.querySelectorAll(".tag")) b.classList.add("on"); hangOrder(); }
 $("#add").addEventListener("click", () => addPhoto());
-async function addPhoto() { const { openAddPhoto } = await import("./addphoto.js"), p = await openAddPhoto(); if (!p) return; if (p.before) await adopt(p); people.push(p); await savePerson(p).catch(() => {}); order?.update({ people: here(), look: look.now, group }); recast(); }
+async function addPhoto() { const { openAddPhoto } = await import("./addphoto.js"), p = await openAddPhoto(); if (!p) return; if (p.before) await adopt(p); people.push(p); look.now = Object.freeze({ ...look.now, wear: Object.freeze({ ...look.now.wear, [p.id]: p.wear ?? "tshirt" }) }); await savePerson(p).catch(() => {}); order?.update({ people: here(), look: look.now, group }); recast(); }
 
 // ---- The rope with every piece: what does one of them wear? ----------------------------------------------------
 const closet = new Rope(scene), ropes = new Rope(scene), rope = new Line(scene); let picking = null, forAll = false;

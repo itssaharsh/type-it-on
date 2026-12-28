@@ -1,8 +1,10 @@
-// "Add your own photo": one dialog from choosing the photo to standing in the measuring shirt.
+// "Add your own photo": one dialog from choosing the photo to wearing a marked piece, put on by Clothsy.
 import { SIZES } from "./order.js";
-import { cleanEdge, loadVision, look, maskPng, miss } from "./vision.js";
+import { PIECES } from "./look.js";
+import { cleanEdge, loadVision, look, maskPng, miss, trim, withPiece } from "./vision.js";
 
 const LONGEST = 1600, MOST = 2.4e6; // JPEG bytes: 3.2 MB as text in a request, and Vercel stops requests at 4.5 MB
+const TRIED = ["tshirt", "kurta", "hoodie", "denim"]; // the pieces with our marks on them: lib/measure
 const NOT_THIS_PHOTO = ["BAD_IMAGE", "TOO_LARGE", "BAD_TYPE", "PHOTO_REJECTED", "FEW_POINTS", "BAD_MASK"];
 
 // next: what the person can do about it: "again", "photo" (choose another one) or "closed"
@@ -52,7 +54,7 @@ export function openAddPhoto({ name = "" } = {}) {
   live.setAttribute("role", "status");
   ask.setAttribute("role", "alertdialog");
   ask.setAttribute("aria-labelledby", "ap-ask");
-  let size = "", busy = false, person = null, choosing = false;
+  let size = "", piece = "tshirt", busy = false, person = null, choosing = false;
 
   function finish(value) { off.abort(); box.close(); box.remove(); done(value); }
   function close() {
@@ -153,11 +155,12 @@ export function openAddPhoto({ name = "" } = {}) {
     const form = el("form", { className: "ap-label", onsubmit: (e) => {
       e.preventDefault();
       name = who.value.trim();
-      size = new FormData(form).get("size") ?? "";
+      size = new FormData(form).get("size") ?? ""; piece = new FormData(form).get("piece") ?? piece;
       if (shot?.agreed) dress(shot); else if (shot) join(shot); else finish({ id: crypto.randomUUID(), name, size });
     } },
       el("label", { className: "ap-name" }, el("span", { textContent: "Name" }), who),
       el("fieldset", { className: "ap-sizes" }, el("legend", { textContent: withPhoto ? "Shirt size" : "Shirt size, if you know it" }), ...SIZES.map((s) => el("label", {}, el("input", { type: "radio", name: "size", value: s, required: withPhoto, checked: s === size }), el("span", { textContent: s })))),
+      ...(shot?.agreed ? [el("fieldset", { className: "ap-sizes ap-pieces" }, el("legend", { textContent: "Dressed in" }), ...TRIED.map((k) => el("label", {}, el("input", { type: "radio", name: "piece", value: k, checked: k === piece }), el("span", { textContent: PIECES[k] }))))] : []),
       button(shot?.agreed ? "Dress me" : shot ? "Join the others" : "Add to the list"));
     form.lastChild.type = "submit";
     show(withPhoto ? "What goes on my label?" : "Who is it for?", form);
@@ -178,10 +181,10 @@ export function openAddPhoto({ name = "" } = {}) {
       if (!shot.job) {
         tell(title, "Sending the photo.");
         shot.began ??= performance.now();
-        shot.job = (await call("/api/tryon", { person: await dataUrl(shot.blob), garment: "measuring", agreed: shot.agreed }, { "Idempotency-Key": shot.key })).id;
+        shot.job = (await call("/api/tryon", { person: await dataUrl(shot.blob), garment: piece, agreed: shot.agreed }, { "Idempotency-Key": shot.key })).id;
       }
       if (!shot.worn) {
-        tell("Arms up.", "Clothsy is putting the measuring shirt on me.");
+        tell("Arms up.", "Clothsy is putting our marked " + PIECES[piece].toLowerCase() + " on me.");
         second = setTimeout(() => tell("Nearly in.", "Just looking for the other sleeve."), 9000);
         const image = await dressed(shot.job);
         clearTimeout(second);
@@ -190,24 +193,23 @@ export function openAddPhoto({ name = "" } = {}) {
         if (blob.size > MOST || Math.max(picture.width, picture.height) > LONGEST) ({ blob, picture } = await redraw(picture));
         shot.worn = { blob, picture };
       }
-      tell("Hold still.", "Counting the marks on my shirt.");
+      tell("Hold still.", "Counting the marks on my clothes.");
       const { blob, picture } = shot.worn, seen = (shot.wornSeen ??= await look(picture));
       if (seen.count !== 1) throw new Stop("The try-on came back without a clear person in it. Another photo will do better.", "photo");
       standIn(me, picture, seen);
-      const mask = await maskPng(seen.shirt, seen.w, seen.h);
-      const { map, fit, clean } = await call("/api/fit", { image: await dataUrl(blob), mask: await dataUrl(mask), landmarks: seen.landmarks });
-      const cleanBlob = blobOf(clean);
+      const { maps, parts, fit, clean } = await call("/api/fit", { image: await dataUrl(blob), mask: await dataUrl(await maskPng(seen.clothes, seen.w, seen.h)), garment: piece });
+      const found = blobOf(parts); withPiece(seen.person, await createImageBitmap(found), seen.w, seen.h);
+      const cut = await maskPng(seen.person, seen.w, seen.h), plain = await trim(await createImageBitmap(blobOf(clean)), await createImageBitmap(cut)), sheet = canvas(seen.w, seen.h); sheet.getContext("2d").drawImage(plain, 0, 0);
       person = {
-        id: crypto.randomUUID(), name, size, photo: [seen.w, seen.h], ...(await before(shot)), measured: blob, clean: cleanBlob, mask,
-        cut: await maskPng(seen.person, seen.w, seen.h),
-        landmarks: seen.landmarks, map, fit, tryonSeconds: shot.seconds, agreed: shot.agreed,
+        id: crypto.randomUUID(), name, size, wear: piece, photo: [seen.w, seen.h], ...(await before(shot)), tryonSeconds: shot.seconds, agreed: shot.agreed,
+        worn: { [piece]: { "clean.jpg": await new Promise((k) => sheet.toBlob(k, "image/jpeg", .94)), "parts.png": found, "cut.png": cut, maps, landmarks: seen.landmarks, points: fit.points } },
       };
       if (off.signal.aborted) return;
-      standIn(me, await createImageBitmap(cleanBlob), seen);
+      standIn(me, plain, seen);
       busy = false;
       ask.hidden = true;
       live.textContent = "Ready. " + fit.points + " marks found.";
-      show("How do I look?", say(fit.points + " marks found. Every word you type now lands on this shirt."), button("Join the others", () => finish(person)), say("AI-generated try-on, made with Clothsy.", "ap-small"));
+      show("How do I look?", say(fit.points + " marks found. Every word you type now lands on this " + PIECES[piece].toLowerCase() + "."), button("Join the others", () => finish(person)), say("AI-generated try-on, made with Clothsy.", "ap-small"));
     } catch (e) { failed(e, () => dress(shot), shot); } finally { clearTimeout(second); me.classList.remove("ap-busy"); }
   }
 

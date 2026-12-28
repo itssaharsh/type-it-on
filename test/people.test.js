@@ -4,8 +4,8 @@ import { record } from "../src/people.js";
 import { miss, cleanEdge } from "../src/vision.js";
 
 test("only what can be stored is kept, and the first date stays", () => {
-  const p = { id: "a", name: "Asha", size: "M", map: { pts: [] }, images: { clean: () => {} }, print: {} };
-  assert.deepEqual(record(p, 5), { id: "a", name: "Asha", size: "M", map: { pts: [] }, savedAt: 5 });
+  const p = { id: "a", name: "Asha", size: "M", worn: { kurta: { maps: {} } }, images: { clean: () => {} }, print: {} };
+  assert.deepEqual(record(p, 5), { id: "a", name: "Asha", size: "M", worn: { kurta: { maps: {} } }, savedAt: 5 });
   assert.equal(record({ ...p, savedAt: 1 }, 5).savedAt, 1);
   assert.throws(() => record({ name: "nobody" }));
 });

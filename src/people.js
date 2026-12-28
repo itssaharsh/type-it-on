@@ -1,5 +1,5 @@
 // People who add their photo stay in this browser (IndexedDB) and go nowhere else.
-const KEEP = ["id", "name", "size", "photo", "before", "measured", "clean", "mask", "cut", "cutBefore", "landmarks", "landmarksBefore", "map", "fit", "tryonSeconds", "agreed"];
+const KEEP = ["id", "name", "size", "wear", "photo", "before", "cutBefore", "landmarksBefore", "worn", "tryonSeconds", "agreed"];
 
 /** Only what is needed to stand them up again: the page hangs textures and pictures on its people that cannot be stored. */
 export function record(person, at = Date.now()) {

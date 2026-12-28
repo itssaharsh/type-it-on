@@ -167,6 +167,9 @@ export function miss({ count, body, turn, w, h }) {
   return "";
 }
 
+/** The person with the piece that was found on them: where our marks were read there is cloth, whatever the model thinks of a loud print. parts: the picture /api/fit gives. Changes person. */
+export function withPiece(person, parts, w, h) { const x = canvas(w, h); x.drawImage(parts, 0, 0); const d = x.getImageData(0, 0, w, h).data; for (let i = 0; i < person.length; i++) if (d[i * 4]) person[i] = 255; return person; }
+
 /** A mask from look() as a grey PNG, white = person or shirt. */
 export function maskPng(mask, w, h) {
   const cx = canvas(w, h), d = cx.createImageData(w, h);

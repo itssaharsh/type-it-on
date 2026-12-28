@@ -44,7 +44,7 @@ async function call(path, { body, headers = {} } = {}) {
   assert.ok(!text.includes(KEY), 'the key must never be in an answer');
   return { status: res.status, ...JSON.parse(text) };
 }
-const start = (extra = {}, headers) => call('/api/tryon', { body: { person: url(jpeg), garment: 'measuring', agreed, ...extra }, headers });
+const start = (extra = {}, headers) => call('/api/tryon', { body: { person: url(jpeg), garment: 'tshirt', agreed, ...extra }, headers });
 const startsSent = () => seen.filter((r) => r.url === '/api/v1/tryons' && r.method === 'POST');
 
 test('success: pending, then the picture byte for byte', async () => {
@@ -60,6 +60,10 @@ test('success: pending, then the picture byte for byte', async () => {
   const done = await call('/api/tryon?id=job-1');
   assert.equal(done.status, 'success');
   assert.equal(done.image, url(jpeg));
+});
+
+test('every marked piece goes out under its own name', async () => {
+  for (const [garment, name] of [['kurta', /kurta/], ['hoodie', /hoodie/], ['denim', /denim jacket/]]) { seen = []; assert.equal((await start({ garment })).status, 202); assert.match(JSON.parse(startsSent()[0].body).title, name); }
 });
 
 test('a design gets its own title, and a picture from another host is not fetched', async () => {
@@ -122,6 +126,8 @@ test('refusals cost nothing', async () => {
     [{ person: url(Buffer.concat([jpeg, Buffer.alloc(4 * 1024 * 1024)])) }, 413],
     [{ person: 'https://example.invalid/me.jpg' }, 400],
     [{ garment: 'blank' }, 400],
+    [{ garment: 'constructor' }, 400],
+    [{ garment: '../measuring-shirt' }, 400],
   ]) assert.equal((await start(extra)).status, status, JSON.stringify(Object.keys(extra)));
   assert.equal((await start({}, { 'idempotency-key': 'x' })).status, 400);
   assert.equal((await call('/api/tryon?id=../account')).code, 'BAD_ID');

@@ -13,7 +13,7 @@
     },
     "api/tryon.js": {
       "maxDuration": 30,
-      "includeFiles": "lib/measuring-shirt.png"
+      "includeFiles": "lib/measure/{tshirt,kurta,hoodie,denim}.png"
     },
     "api/open.js": {
       "maxDuration": 30

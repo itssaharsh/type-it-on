@@ -21,7 +21,7 @@ fieldset { border: 0; padding: 0; min-width: 0; display: flex; }
 body > header { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; gap: 22px; padding: 8px var(--side); height: 60px; }
 body > header a { color: #fff; text-decoration: none; }
 .logo { font: 400 26px/1 Caprasimo, serif; letter-spacing: -.01em; display: inline-flex; align-items: center; min-height: 44px; }
-#about, #credit { font-size: 15px; } #credit { margin-left: auto; font-size: 14px; }
+#about, #credit { font-size: 15px; } #credit { margin-left: auto; font-size: 14px; } body:not(.worn) #credit span { display: none; }
 nav { display: flex; gap: 6px; } nav :is(a, button) { font-size: 15px; min-height: 44px; padding: 0 12px; display: grid; place-items: center; background: none; } nav :is(a, button):hover { text-decoration: underline; text-underline-offset: 5px; }
 
 section { position: relative; min-height: 100vh; min-height: 100svh; }
