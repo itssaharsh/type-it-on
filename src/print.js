@@ -1,6 +1,5 @@
-// Prints the design onto a person's own photo, through the map that their one try-on gave us.
+// What a photo tells about the cloth in it, and a person cut out of their photo.
 import * as THREE from "three";
-import { PRINT } from "./type.js";
 
 const lin = (v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Three box passes, close to a Gaussian.
@@ -28,40 +27,19 @@ export function readCloth(rgba, maskRgba, w, h, h0, pts, fold = .35) {
   return { maps: M, white: v.map((a) => pc(a, .93) / .94) };
 }
 
-const VS = `in vec2 at; in vec2 ink; uniform vec2 size; out vec2 vInk; out vec2 vAt; void main(){ vInk = ink; vAt = at / size; gl_Position = vec4(vAt * 2. - 1., 0., 1.); }`;
-const FS = `precision highp float; in vec2 vInk, vAt; uniform sampler2D photo, cut, maps, inks; uniform vec3 white; uniform vec2 size; uniform vec4 box; uniform float printing; out vec4 o;
-vec3 L(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
-vec4 ink(vec2 e){ return texture(inks, vec2(e.x, 1. - e.y)) * step(0., e.x) * step(e.x, 1.) * step(0., e.y) * step(e.y, 1.); }
-void main(){ vec4 p = texture(photo, vAt); vec3 ph = L(p.rgb); float whole = p.a * texture(cut, vAt).r;
-  if (printing > .5) {
-    vec4 m = texture(maps, (vAt * size - box.xy) / box.zw); vec2 gx = dFdx(vInk), gy = dFdy(vInk); float px = 1. / length(dFdx(vAt * size)); vec2 e = vInk + (gx * m.g + gy * m.b) * px;
-    vec4 k = ink(e); vec3 c = k.a > 0. ? L(k.rgb / max(k.a, .001)) : vec3(0.);
-    // A felt letter lies on the cloth: a thin shadow below it, a lighter rim towards the sun.
-    float under = ink(e + vec2(-.0035, -.004)).a, rim = 1. - ink(e + vec2(-.0022, -.0022)).a; ph *= 1. - .34 * under * (1. - k.a) * m.a;
-    ph = mix(ph, min((.004 + c * (.98 + .5 * rim)) * pow(min(L(p.rgb) / white, 1.1), vec3(.62)), 1.), k.a * m.a); }
-  o = vec4(ph * whole, whole); }`;
+const VS = `in vec2 at; out vec2 vAt; void main(){ vAt = at; gl_Position = vec4(at * 2. - 1., 0., 1.); }`;
+const FS = `precision highp float; in vec2 vAt; uniform sampler2D photo, cut; out vec4 o;
+void main(){ vec4 p = texture(photo, vAt); float whole = p.a * texture(cut, vAt).r; o = vec4(mix(p.rgb / 12.92, pow((p.rgb + .055) / 1.055, vec3(2.4)), step(.04045, p.rgb)) * whole, whole); }`;
+const picture = (b) => { const t = new THREE.Texture(b); t.flipY = t.premultiplyAlpha = t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { value: t }; };
 
-const bitmapTexture = (b) => { const t = new THREE.Texture(b); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
-const WHITE = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })();
-
-/** One person's picture as a live texture, cut out of the street: draw() after every change of the ink canvas. Larger than a small photo, so that small letters stay sharp. */
+/** One person in their own clothes, cut out of the street: cut is white where they are. */
 export class PersonPrint {
-  /** photo: the person in the empty shirt; shirt: white where the shirt is; cut: white where the person is, or nothing when the photo is cut out already; inkTexture: the words, or nothing for a picture that stays as it is. */
-  constructor(gl, { photo, shirt, cut, map, inkTexture }) {
-    const w = photo.width, h = photo.height, xs = map.pts.map((p) => p[0]), ys = map.pts.map((p) => p[1]), pad = h * .06, x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)), bw = Math.min(w, Math.ceil(Math.max(...xs) + pad)) - x0, bh = Math.min(h, Math.ceil(Math.max(...ys) + pad)) - y0;
-    const read = (img) => { const x = new OffscreenCanvas(bw, bh).getContext("2d", { willReadFrequently: true }); x.drawImage(img, x0, y0, bw, bh, 0, 0, bw, bh); return x.getImageData(0, 0, bw, bh).data; };
-    const cloth = inkTexture ? readCloth(read(photo), read(shirt), bw, bh, h, map.pts.map(([x, y]) => [x - x0, y - y0])) : { maps: new Float32Array(bw * bh * 4), white: [1, 1, 1] }, maps = new THREE.DataTexture(Uint16Array.from(cloth.maps, THREE.DataUtils.toHalfFloat), bw, bh, THREE.RGBAFormat, THREE.HalfFloatType); maps.minFilter = maps.magFilter = THREE.LinearFilter; maps.needsUpdate = true;
-    const sharp = h < 1500 ? 2 : 1; Object.assign(this, { gl, w, h, map }); this.target = new THREE.WebGLRenderTarget(w * sharp, h * sharp, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, depthBuffer: false });
-    const shared = { photo: { value: bitmapTexture(photo) }, cut: { value: cut ? bitmapTexture(cut) : WHITE }, maps: { value: maps }, inks: { value: inkTexture ?? WHITE }, white: { value: cloth.white }, size: { value: [w, h] }, box: { value: [x0, y0, bw, bh] } };
-    const mat = (printing) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false, blending: THREE.NoBlending, side: THREE.DoubleSide, uniforms: { ...shared, printing: { value: printing } } });
-    const mesh = (at, ink, idx, m) => { const g = new THREE.BufferGeometry(); g.setAttribute("at", new THREE.Float32BufferAttribute(at, 2)); g.setAttribute("ink", new THREE.Float32BufferAttribute(ink, 2)); g.setIndex(idx); const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o; };
-    const { cols, rows, pts } = map, idx = []; for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) { const a = j * cols + i; idx.push(a, a + 1, a + cols, a + cols, a + 1, a + cols + 1); }
-    this.scene = new THREE.Scene(); const back = mesh([0, 0, w, 0, 0, h, w, h], new Array(8).fill(0), [0, 1, 2, 2, 1, 3], mat(0)), front = mesh(pts.flat(), pts.flatMap((_, i) => [(i % cols) / (cols - 1), Math.floor(i / cols) / (rows - 1)]), idx, mat(1)); front.renderOrder = 1; this.scene.add(back); if (inkTexture) this.scene.add(front); this.camera = new THREE.Camera(); this.draw();
-    this.target.scissor.set(x0 * sharp, y0 * sharp, bw * sharp, bh * sharp); this.target.scissorTest = true;   // from now on only the print changes
+  constructor(gl, { photo, cut }) {
+    const w = photo.width, h = photo.height, sharp = h < 1500 ? 2 : 1, g = new THREE.BufferGeometry(), uniforms = { photo: picture(photo), cut: picture(cut) }, m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false, blending: THREE.NoBlending, side: THREE.DoubleSide, uniforms }), was = gl.getRenderTarget();
+    Object.assign(this, { gl, w, h }); this.target = new THREE.WebGLRenderTarget(w * sharp, h * sharp, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, depthBuffer: false });
+    g.setAttribute("at", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false;
+    gl.setRenderTarget(this.target); gl.render(mesh, new THREE.Camera()); gl.setRenderTarget(was); for (const u of Object.values(uniforms)) u.value.dispose(); g.dispose(); m.dispose();
   }
   get texture() { return this.target.texture; }
-  draw() { const { gl } = this, was = gl.getRenderTarget(); gl.setRenderTarget(this.target); gl.render(this.scene, this.camera); gl.setRenderTarget(was); }
-  /** Where a point of the print area (inches) lies in the photo, in pixels. */
-  where(x, y) { const { cols, rows, pts } = this.map, i = clamp(x / PRINT.w, 0, 1) * (cols - 1), j = clamp(y / PRINT.h, 0, 1) * (rows - 1), a = Math.min(cols - 2, i | 0), b = Math.min(rows - 2, j | 0), u = i - a, v = j - b, P = (m, n) => pts[n * cols + m]; return [0, 1].map((k) => (P(a, b)[k] * (1 - u) + P(a + 1, b)[k] * u) * (1 - v) + (P(a, b + 1)[k] * (1 - u) + P(a + 1, b + 1)[k] * u) * v); }
-  dispose() { this.target.dispose(); this.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
+  dispose() { this.target.dispose(); }
 }

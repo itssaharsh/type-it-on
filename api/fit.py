@@ -1,4 +1,4 @@
-"""POST /api/fit {image, mask, landmarks} -> {map, fit, clean}. The work is in lib/fit.py. The photo is not kept."""
+"""POST /api/fit {image, mask, garment} -> {maps, parts, fit, clean}. The work is in lib/fit.py. The photo is not kept."""
 import json, os, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -18,7 +18,7 @@ class handler(BaseHTTPRequestHandler):
             try:
                 body = json.loads(self.rfile.read(n))
             except ValueError:
-                raise engine.FitError('BAD_REQUEST', 'Send a photo and its shirt mask.')
+                raise engine.FitError('BAD_REQUEST', 'Send a photo and its mask of the clothes.')
             self.answer(200, engine.fit_request(body))
         except engine.FitError as e:
             self.answer(e.status, {'error': str(e), 'code': e.code, **({'fit': e.fit} if e.fit else {})})

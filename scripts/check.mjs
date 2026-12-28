@@ -13,7 +13,7 @@ const page = async () => {
   window.compare = async (id, piece, { landmarks: l }) => {
     const at = "/people/" + id + "/" + piece + "/", [photo, parts, mask, final, cutFinal, maps] = await Promise.all([...["clean.jpg", "parts.png", "cut.png", "final.jpg", "cut-final.png"].map((f) => get(at + f)), fetch(at + "maps.json").then((r) => r.json())]);
     const ours = new Worn(gl, { name: piece, photo, parts, cut: mask, maps, ink: colour(OPENING.ink), cloth: colour(CLOTHS[OPENING.cloth]), sharp: 2 }), on = new OnThem(piece, ours, null); on.print(OPENING, words); ours.draw();
-    const { width: w, height: h } = final, theirs = new PersonPrint(gl, { photo: final, cut: cutFinal, map: { cols: 2, rows: 2, pts: [[0, 0], [w, 0], [0, h], [w, h]] } }); if (w !== photo.width || h !== photo.height) throw Error(id + ": Clothsy's two pictures differ in size");
+    const { width: w, height: h } = final, theirs = new PersonPrint(gl, { photo: final, cut: cutFinal }); if (w !== photo.width || h !== photo.height) throw Error(id + ": Clothsy's two pictures differ in size");
     const y = (l[0][1] + l[1][1]) / 2, long = (l[2][1] + l[3][1]) / 2 - y, high = Math.round(long * 2.44), wide = Math.round(high * .72), box = [Math.round(Math.min(w - wide, Math.max(0, (l[0][0] + l[1][0]) / 2 - wide / 2))), Math.round(Math.max(0, y - long * .84)), wide, high], { x, y: down, same } = apart(ours, theirs, sheet({ ...OPENING }, 600));
     return { ours: cut(ours, box), theirs: cut(theirs, box), same, right: x, down, mm: (Math.hypot(x, down) + .5) / inch(ours) * 25.4 };   // half a pixel more: finer than that nobody looked
   };

@@ -1,5 +1,0 @@
-// node scripts/garment.mjs out/late.jpg ["words"]: the finished design as Clothsy gets it as a garment, drawn by the page itself. Needs npm run build first.
-import { writeFileSync } from "node:fs"; import { spawn } from "node:child_process"; import { chromium } from "playwright-core";
-const [out, words = "Sorry we’re late"] = process.argv.slice(2), dev = spawn("node", ["scripts/dev.mjs"], { env: { ...process.env, PORT: "8497", LIVE: "off", CLOTHSY_API_KEY: "none" }, stdio: "ignore" }); process.on("exit", () => dev.kill()); await new Promise((k) => setTimeout(k, 1500));
-const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), p = await b.newPage({ viewport: { width: 1000, height: 640 } }); await p.goto("http://127.0.0.1:8497/?still"); await p.waitForFunction(() => window.tio?.ready); await p.evaluate((w) => tio.say(w), words); await p.waitForTimeout(500);
-writeFileSync(out, Buffer.from((await p.evaluate(() => tio.garment())).split(",")[1], "base64")); await b.close(); process.exit(0);

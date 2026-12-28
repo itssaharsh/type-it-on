@@ -14,53 +14,8 @@ api = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(api)
 
 
-def at(name):
-    """The pictures as they came lie in people/, what the page shows in public/people/."""
-    return os.path.join(ROOT, 'public/people' if name == 'mask.png' else 'people', 'joey', name)
-
-
-def read(name, flag=cv2.IMREAD_COLOR):
-    return cv2.imread(at(name), flag)
-
-
-def url(name, kind):
-    with open(at(name), 'rb') as f:
-        return 'data:image/%s;base64,%s' % (kind, base64.b64encode(f.read()).decode())
-
-
-worn = unittest.skipUnless(os.path.exists(at('measured.jpg')), 'needs a try-on in the measuring shirt')
-
-
-@worn
-class Fit(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.im, cls.mask = read('measured.jpg'), read('mask.png', cv2.IMREAD_GRAYSCALE)
-        cls.pts, cls.fit, cls.clean, cls.region = fit.fit_arrays(cls.im, cls.mask)
-
-    def test_numbers(self):
-        self.assertGreaterEqual(self.fit['inPrintArea'], 75)
-        self.assertLess(self.fit['heldOutPx'], 1.0)
-
-    def test_map(self):   # the same picture twice as large gives the same map
-        im, mask = (cv2.resize(a, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC) for a in (self.im, self.mask))
-        self.assertLess(np.median(np.linalg.norm(fit.fit_arrays(im, mask)[0] / 2 - self.pts, axis=1)), 1.5)
-
-    def test_nothing_outside_the_shirt_changes(self):
-        outside = self.mask <= 127
-        self.assertTrue(np.array_equal(self.clean[outside], self.im[outside]))
-
-    def test_no_mark_left(self):
-        def colour(a):
-            ab = cv2.cvtColor(a, cv2.COLOR_BGR2LAB).astype(float)[self.region][:, 1:]
-            return np.hypot(*(ab - np.median(ab, 0)).T)
-        self.assertGreater((colour(self.im) > 20).sum(), 3000)   # the check can see marks
-        self.assertEqual((colour(self.clean) > 20).sum(), 0)
-
-    def test_blank_shirt(self):
-        with self.assertRaises(fit.FitError) as e:
-            fit.fit_arrays(read('before.png'), self.mask)
-        self.assertEqual((e.exception.code, e.exception.status), ('FEW_POINTS', 422))
+def url(v):
+    return 'data:image/png;base64,' + base64.b64encode(cv2.imencode('.png', v)[1].tobytes()).decode()
 
 
 def hung(name, blank=None):
@@ -119,15 +74,6 @@ class Garments(unittest.TestCase):
         self.assertEqual(numbers['perPart']['left']['out'], 'too few marks read')
         self.assertFalse((parts == 2).any())
 
-    def test_request(self):
-        photo, mask, _ = hung('tshirt')
-        body = {k: 'data:image/png;base64,' + base64.b64encode(cv2.imencode('.png', v)[1].tobytes()).decode() for k, v in (('image', photo), ('mask', mask))}
-        j = json.loads(json.dumps(fit.fit_request({**body, 'garment': 'tshirt'})))
-        self.assertEqual(len(j['maps']['front']['pts']), j['maps']['front']['cols'] * j['maps']['front']['rows'])
-        self.assertTrue(j['parts'].startswith('data:image/png') and j['clean'].startswith('data:image/jpeg'))
-        with self.assertRaises(fit.FitError):
-            fit.fit_request({**body, 'garment': '../secret'})
-
 
 class Http(unittest.TestCase):
     @classmethod
@@ -149,20 +95,20 @@ class Http(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.load(e)
 
-    @worn
     def test_answer(self):
-        status, j = self.post(json.dumps({'image': url('measured.jpg', 'jpeg'), 'mask': url('mask.png', 'png')}).encode())
-        self.assertEqual(status, 200)
-        self.assertEqual(len(j['map']['pts']), 33 * 41)
-        self.assertTrue(j['clean'].startswith('data:image/jpeg;base64,'))
+        photo, mask, _ = hung('tshirt')
+        status, j = self.post(json.dumps({'image': url(photo), 'mask': url(mask), 'garment': 'tshirt'}).encode())
+        self.assertEqual((status, set(j['maps'])), (200, {'front', 'left', 'right'}))
+        self.assertEqual(len(j['maps']['front']['pts']), j['maps']['front']['cols'] * j['maps']['front']['rows'])
+        self.assertTrue(j['parts'].startswith('data:image/png') and j['clean'].startswith('data:image/jpeg;base64,'))
 
     def test_refusals(self):
-        big = cv2.imencode('.png', np.zeros((1700, 10), np.uint8))[1].tobytes()
-        big = 'data:image/png;base64,' + base64.b64encode(big).decode()
+        small, big = url(np.full((40, 40), 255, np.uint8)), url(np.zeros((1700, 10), np.uint8))
         for body, want in ((b'nonsense', (400, 'BAD_REQUEST')), (b'[]', (400, 'BAD_REQUEST')),
                            (json.dumps({'image': 'data:image/gif;base64,R0lGOD'}).encode(), (400, 'BAD_IMAGE')),
                            (json.dumps({'image': big}).encode(), (413, 'TOO_LARGE')),
-                           (json.dumps({'image': url('before.png', 'png'), 'mask': url('before.png', 'png')[:40]}).encode(), (400, 'BAD_IMAGE'))):
+                           (json.dumps({'image': small, 'mask': small[:40]}).encode(), (400, 'BAD_IMAGE')),
+                           (json.dumps({'image': small, 'mask': small, 'garment': '../secret'}).encode(), (400, 'BAD_GARMENT'))):
             status, j = self.post(body)
             self.assertEqual((status, j['code']), want)
 

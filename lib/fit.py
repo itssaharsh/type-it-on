@@ -1,12 +1,12 @@
-"""Measuring-shirt photo to (cloth map, clean shirt). numpy and OpenCV only."""
+"""A try-on in one of our marked pieces -> where each inch of its cloth went, and the picture without the marks. numpy and OpenCV only."""
 import base64, functools, os
 import cv2, numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PPI, TOP = 1600 / 1200 * 32, 250 * 4 / 3   # the drawing: pixels per inch, top of the print area
+PPI = 128 / 3       # pixels an inch that the numbers below were tuned at
 REF_W = 360.0      # mask width the pixel sizes below were tuned at
 MAX_SIDE = 1600    # longest photo side accepted
-MIN_POINTS, MAX_ERR = 60, 2.0
+MAX_ERR = 2.0
 
 
 class FitError(Exception):
@@ -40,20 +40,6 @@ def tps(a, b, smoothing):
     return f
 
 
-@functools.lru_cache(maxsize=None)
-def drawing():
-    """SIFT points of the measuring shirt, and where its marks are."""
-    grey = cv2.imread(os.path.join(HERE, 'measuring-shirt.png'), cv2.IMREAD_COLOR)
-    blank = cv2.imread(os.path.join(HERE, 'blank-shirt.png'), cv2.IMREAD_COLOR)
-    ink = (cv2.absdiff(grey, blank).max(2) > 20).astype(np.float32)
-    # at 0.6 its marks are about the size they have in the enlarged crop, and it is read three times faster
-    small = cv2.resize(cv2.cvtColor(grey, cv2.COLOR_BGR2GRAY), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA)
-    k, d = sift().detectAndCompute(small, None)
-    ys, xs = np.nonzero(ink)
-    hull = cv2.convexHull(np.c_[xs, ys].astype(np.int32))[:, 0].astype(float)
-    return np.float32([p.pt for p in k]) / .6, d, cv2.GaussianBlur(ink, (0, 0), 1.5), hull
-
-
 def sift():
     return cv2.SIFT_create(12000, contrastThreshold=.02)
 
@@ -78,22 +64,6 @@ def matches(photo, box, width, k1, d1):
     return A, B
 
 
-def match(photo, box, width):
-    """Pairs (drawing point, photo point) found on the shirt."""
-    k1, d1, _, _ = drawing()
-    A, B = matches(photo, box, width, k1, d1)
-    if len(A) < 8:
-        return A, B
-    cv2.setRNGSeed(0)
-    _, keep = cv2.findHomography(A, B, cv2.RANSAC, max(12 * width / REF_W, 6))
-    if keep is None:
-        return np.empty((0, 2)), np.empty((0, 2))
-    keep = keep.ravel() > 0
-    A, B = A[keep].astype(float), B[keep].astype(float)
-    _, u = np.unique(np.round(np.c_[A / 3, B]), axis=0, return_index=True)
-    return A[u], B[u]
-
-
 def heldout(A, B, folds=5):
     p = np.random.default_rng(0).permutation(len(A))
     e = np.zeros(len(A))
@@ -104,60 +74,12 @@ def heldout(A, B, folds=5):
     return float(np.median(e))
 
 
-def grid_map(A, B):
-    g = np.array([[(i / 32 - .5) * 12 * PPI + 800, TOP + j / 40 * 15 * PPI] for j in range(41) for i in range(33)])
-    return tps(A, B, 1.0)(g)
-
-
-def print_region(shirt, A, B):
-    """Where the 80 marks can be: their hull carried by an affine fit, grown, kept off the outline."""
-    M = np.linalg.lstsq(np.c_[A, np.ones(len(A))], B, rcond=None)[0]
-    hull = drawing()[3]
-    q = np.c_[hull, np.ones(len(hull))] @ M
-    q = q.mean(0) + (q - q.mean(0)) * 1.12
-    r = np.zeros(shirt.shape, np.uint8)
-    cv2.fillConvexPoly(r, np.round(q).astype(np.int32), 1)
-    inner = cv2.erode(shirt.astype(np.uint8), np.ones((5, 5)))
-    return (r > 0) & (inner > 0)
-
-
 def odd(v):
     return max(int(round(v)) | 1, 3)
 
 
 def disk(v):
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (odd(v), odd(v)))
-
-
-def find_marks(im, shirt, region, A, B, k):
-    """Ink by colour against the cloth round it, plus where the drawing says ink is."""
-    lab = cv2.cvtColor(im.astype(np.float32) / 255, cv2.COLOR_BGR2LAB)
-    ink = np.zeros(shirt.shape, bool)
-    for _ in range(4):
-        w = (shirt & ~ink).astype(np.float32)
-        d = np.maximum(cv2.GaussianBlur(w, (0, 0), 9 * k), 1e-3)
-        q = lab - cv2.GaussianBlur(lab * w[..., None], (0, 0), 9 * k) / d[..., None]
-        ink = region & ((np.hypot(q[..., 1], q[..., 2]) > 5.5) | (q[..., 0] < -16))
-    n, lbl, stats, _ = cv2.connectedComponentsWithStats(ink.astype(np.uint8), connectivity=8)
-    big = stats[:, cv2.CC_STAT_AREA] >= 12 * k * k
-    big[0] = False
-    ink = big[lbl]
-    ys, xs = np.nonzero(region)
-    q = tps(B, A, .1)(np.c_[xs, ys].astype(float)).astype(np.float32)
-    flat = drawing()[2]
-    n = len(q)
-    pad = -n % 1024
-    mx, my = (np.pad(q[:, i], (0, pad)).reshape(-1, 1024) for i in (0, 1))
-    hit = cv2.remap(flat, mx, my, cv2.INTER_LINEAR).ravel()[:n] > .08
-    near = np.zeros(shirt.shape, np.uint8)
-    for x, y in np.round(B).astype(int):
-        cv2.circle(near, (int(x), int(y)), int(45 * k), 1, -1)
-    known = np.zeros(shirt.shape, bool)
-    known[ys[hit], xs[hit]] = True
-    # colour alone also flags deep folds and the side seam: believe it only close to where a mark should be
-    ink &= cv2.dilate(known.astype(np.uint8), disk(13 * k)) > 0
-    ink |= known & (near > 0)
-    return (cv2.dilate(ink.astype(np.uint8), disk(6 * k)) > 0) & region
 
 
 def smooth(v, w, sx, sy):
@@ -169,66 +91,6 @@ def smooth(v, w, sx, sy):
     if v.ndim == 3:
         w, d = w[..., None], d[..., None]
     return blur(v * w) / d
-
-
-def remove_marks(im, shirt, region, A, B, k):
-    """Lays smooth shading, read from the bare cloth between and around the marks, over the whole print region.
-    Filling mark by mark kept every halo at a mark's rim as a ghost."""
-    hole = find_marks(im, shirt, region, A, B, k)
-    ys, xs = np.nonzero(region)
-    # work on a box round the region: less time, less memory
-    p = int(60 * k)
-    box = np.s_[max(ys.min() - p, 0):ys.max() + p, max(xs.min() - p, 0):xs.max() + p]
-    f = im[box].astype(np.float32) / 255
-    lab = cv2.cvtColor(f, cv2.COLOR_BGR2LAB)
-    inner = cv2.erode(shirt.astype(np.uint8), np.ones((5, 5)))[box] > 0
-    hole, region = hole[box], region[box]
-    cloth = (inner & ~hole).astype(np.float32)
-    est = np.empty_like(lab)
-    # folds on a hanging shirt run mostly downwards, so read further up and down than sideways
-    est[..., 0] = smooth(lab[..., 0], cloth, 4.5 * k, 20 * k)
-    est[..., 1:] = smooth(lab[..., 1:], cloth, 30 * k, 30 * k)
-    # fade in only round the marks, so the real folds at the sides and hem stay
-    core = cv2.morphologyEx(cv2.dilate(hole.astype(np.uint8), disk(12 * k)), cv2.MORPH_CLOSE, disk(25 * k))
-    core = region & (core > 0)
-    ramp = np.clip(cv2.distanceTransform(np.pad(core.astype(np.uint8), 1), cv2.DIST_L2, 3)[1:-1, 1:-1] / (5 * k), 0, 1)
-    ramp = cv2.GaussianBlur(ramp, (0, 0), 2.5 * k)
-    near = cv2.GaussianBlur(cv2.dilate(hole.astype(np.uint8), disk(4 * k)).astype(np.float32), (0, 0), 1.5 * k)
-    edge = np.clip(cv2.distanceTransform(np.pad(inner.astype(np.uint8), 1), cv2.DIST_L2, 3)[1:-1, 1:-1] / (8 * k), 0, 1)
-    alpha = (np.maximum(np.maximum(ramp * edge, near), hole) * inner).astype(np.float32)
-    # grain, half as strong as the photo's own
-    hi = lab[..., 0] - cv2.GaussianBlur(lab[..., 0], (0, 0), 1.5)
-    plain = inner & ~region
-    sd = .5 * np.median(np.abs(hi[plain])) * 1.48 if plain.any() else 0.
-    g = cv2.GaussianBlur(np.random.default_rng(1).normal(0, 1, alpha.shape).astype(np.float32), (0, 0), .7)
-    est[..., 0] += g * (sd / g.std())
-    new = np.clip(cv2.cvtColor(lab + (est - lab) * alpha[..., None], cv2.COLOR_LAB2BGR) * 255, 0, 255)
-    out = im.copy()
-    out[box] = np.where(alpha[..., None] > 0, np.round(new).astype(np.uint8), im[box])
-    changed = np.zeros(shirt.shape, bool)
-    changed[box] = alpha > 0
-    return out, changed
-
-
-def fit_arrays(photo, mask):
-    """photo BGR, mask grey (white = shirt) -> (map points, fit numbers, clean BGR, region)."""
-    shirt = mask > 127
-    ys, xs = np.nonzero(shirt)
-    if len(ys) < 400:
-        raise FitError('BAD_MASK', 'We could not find a shirt in this photo.', 422)
-    box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
-    width = int(box[2] - box[0])
-    A, B = match(photo, box, width)
-    x, y = ((A[:, 0] - 800) / PPI, (A[:, 1] - TOP) / PPI) if len(A) else (A[:, 0], A[:, 1])
-    fit = {'points': len(A), 'inPrintArea': int(((abs(x) < 6) & (y > 0) & (y < 15)).sum()), 'heldOutPx': None}
-    if fit['inPrintArea'] >= MIN_POINTS:
-        fit['heldOutPx'] = round(heldout(A, B), 2)
-    if fit['inPrintArea'] < MIN_POINTS or fit['heldOutPx'] > MAX_ERR:
-        raise FitError('FEW_POINTS', 'We could not read enough of the shirt. Try a photo facing the camera, '
-                       'in even light, with arms away from the chest.', 422, fit)
-    region = print_region(shirt, A, B)
-    clean, _ = remove_marks(photo, shirt, region, A, B, width / REF_W)
-    return grid_map(A, B), fit, clean, region
 
 
 # ---- whole garments: the pictures in lib/measure, made by scripts/measure.sh
@@ -389,10 +251,27 @@ def parts_of(name, photo, mask, there, inks, k):
     return np.where(own, nearest(np.where(code < 6, code, 0), (code > 0) & (code < 6)), np.where(jacket & (code > 0) & mask, 6, 0)).astype(np.uint8)
 
 
+DOWN = 4                                      # folds in hanging cloth run down: so much more does the fill follow them
+
+
+def same_light(v, light, bare, s):
+    """Mean of v near each pixel, over cloth as light as here: the sunny side does not colour the shade."""
+    out, sure = np.zeros_like(v), np.full(light.shape, 1e-6, np.float32)
+    for c in np.arange(4, 100, 8):
+        w = np.exp(-((light - c) / 6) ** 2)
+        if not (w * bare).any():
+            continue
+        d = cv2.GaussianBlur(w * bare, (0, 0), s)
+        here = w * np.minimum(d * 50, 1)
+        out += cv2.GaussianBlur(v * (w * bare)[..., None], (0, 0), s) / np.maximum(d, 1e-6)[..., None] * here[..., None]
+        sure += here
+    return out / sure[..., None]
+
+
 def filled(v, hole, cloth, steps=400):
     """v with its hole filled like a skin stretched over it, held by the cloth round it and free at the outline."""
     wx = (cloth[:, 1:] & cloth[:, :-1] & (hole[:, 1:] | hole[:, :-1])).astype(np.float32)
-    wy = (cloth[1:] & cloth[:-1] & (hole[1:] | hole[:-1])).astype(np.float32)
+    wy = (cloth[1:] & cloth[:-1] & (hole[1:] | hole[:-1])).astype(np.float32) * DOWN
 
     def pull(p):
         dx, dy, out = (p[:, 1:] - p[:, :-1]) * wx, (p[1:] - p[:-1]) * wy, np.zeros_like(p)
@@ -428,11 +307,15 @@ def wash(photo, cloth, inks, k):
     hole |= grown(hole, 6) & grown(~cloth, 5)        # the last pixels before the outline are mixed with what is behind
     hole &= cloth
     bare = (cloth & ~hole).astype(np.float32)
-    new = np.dstack([filled(np.where(hole, smooth(lab[..., 0], bare, 12 * k, 12 * k), lab[..., 0]), hole, cloth), smooth(lab[..., 1:], bare, 14 * k, 14 * k)])
+    light = filled(np.where(hole, smooth(lab[..., 0], bare, 12 * k, 12 * k), lab[..., 0]), hole, cloth)
+    # The colour of a mark runs far beyond it in a JPEG, and what is left of it between two marks would show as dirt.
+    near = grown(printed, 14) & cloth
+    calm = np.where(near, cv2.bilateralFilter(light, 0, 5, 3.5 * k), light)
+    new = np.dstack([calm, same_light(lab[..., 1:], light, (cloth & ~grown(printed, 9)).astype(np.float32) + .02 * bare, 26 * k)])
     grain = lab[..., 0] - cv2.GaussianBlur(lab[..., 0], (0, 0), 1.5)
     g = cv2.GaussianBlur(np.random.default_rng(1).normal(0, 1, hole.shape).astype(np.float32), (0, 0), .7)
     new[..., 0] += g / g.std() * (.6 * 1.48 * np.median(np.abs(grain[bare > 0])) if bare.any() else 0)
-    a = np.maximum(cv2.GaussianBlur(hole.astype(np.float32), (0, 0), .8 * k + .2) * cloth, hole)[..., None].astype(np.float32)
+    a = np.maximum(cv2.GaussianBlur((hole | near).astype(np.float32), (0, 0), 1.5 * k) * cloth, hole)[..., None].astype(np.float32)
     out = photo.copy()
     fresh = np.clip(cv2.cvtColor(lab + (new - lab) * a, cv2.COLOR_LAB2BGR) * 255, 0, 255)
     out[box] = np.where(a > 0, np.round(fresh).astype(np.uint8), photo[box])
@@ -549,19 +432,15 @@ def size_of(raw):
 def fit_request(body):
     """The /api/fit body -> the answer."""
     if not isinstance(body, dict):
-        raise FitError('BAD_REQUEST', 'Send a photo and its shirt mask.')
+        raise FitError('BAD_REQUEST', 'Send a photo and its mask of the clothes.')
     photo = decode(body.get('image'), cv2.IMREAD_COLOR, 'The photo')
-    mask = decode(body.get('mask'), cv2.IMREAD_GRAYSCALE, 'The shirt mask')
+    mask = decode(body.get('mask'), cv2.IMREAD_GRAYSCALE, 'The mask of the clothes')
     if mask.shape != photo.shape[:2]:
-        raise FitError('BAD_MASK', 'The shirt mask must be the size of the photo.')
-    if 'garment' in body:
-        if body['garment'] not in GARMENTS:
-            raise FitError('BAD_GARMENT', 'We do not know this piece of clothing.')
-        maps, parts, fit, clean = fit_garment(photo, mask, body['garment'])
-        for m in maps.values():
-            m['pts'] = np.round(m['pts'], 2).tolist()
-        return {'maps': maps, 'parts': 'data:image/png;base64,' + base64.b64encode(cv2.imencode('.png', parts)[1]).decode(), 'fit': fit,
-                'clean': 'data:image/jpeg;base64,' + base64.b64encode(jpeg(clean)).decode()}
-    pts, fit, clean, _ = fit_arrays(photo, mask)
-    return {'map': {'cols': 33, 'rows': 41, 'pts': np.round(pts, 2).tolist()}, 'fit': fit,
+        raise FitError('BAD_MASK', 'The mask of the clothes must be the size of the photo.')
+    if body.get('garment') not in GARMENTS:
+        raise FitError('BAD_GARMENT', 'We do not know this piece of clothing.')
+    maps, parts, fit, clean = fit_garment(photo, mask, body['garment'])
+    for m in maps.values():
+        m['pts'] = np.round(m['pts'], 2).tolist()
+    return {'maps': maps, 'parts': 'data:image/png;base64,' + base64.b64encode(cv2.imencode('.png', parts)[1]).decode(), 'fit': fit,
             'clean': 'data:image/jpeg;base64,' + base64.b64encode(jpeg(clean)).decode()}

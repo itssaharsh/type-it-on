@@ -86,7 +86,6 @@ let saving = 0; const save = () => { clearTimeout(saving); saving = setTimeout((
 
 // ---- People ---------------------------------------------------------------------------------------------------
 async function adopt(p) { const get = (v) => bitmap(v instanceof Blob ? URL.createObjectURL(v) : v); if (p.before) { const [before, cutBefore] = await Promise.all([get(p.before), get(p.cutBefore)]); p.images = { before, cutBefore }; } return p; }
-const corners = ({ width: w, height: h }) => ({ cols: 2, rows: 2, pts: [[0, 0], [w, 0], [0, h], [w, h]] });
 function castAll() {
   people.forEach((p, i) => (p.number ??= [7, 10, 18, 23, 45, 77, 99][i % 7])); const line = lineUp(people, seats); for (const f of crew.splice(0)) leave(f);
   for (const [i, p] of line.entries()) if (p.images) seat(p, i); names();
@@ -95,7 +94,7 @@ function names() {
   const line = lineUp(people, seats), idle = bench().slice(0, 2); others.hidden = !idle.length; others.querySelector("span").textContent = idle.length; others.ariaLabel = "Let " + idle.map((p) => p.name).join(" and ") + " in";
   $("#who").replaceChildren(...line.map((p) => { const b = make("button", { type: "button", className: "tag" }, make("b", { textContent: p.name }), make("span", { textContent: PIECES[look.now.wear[p.id] ?? "tshirt"] })); b.dataset.id = p.id; b.ariaHasPopup = "true"; b.addEventListener("click", () => openCloset(p.id)); return b; }));
 }
-function seat(p, slot) { const f = new Figure(new PersonPrint(stage.gl, { photo: p.images.before, cut: p.images.cutBefore, map: corners(p.images.before) }), { landmarks: p.landmarksBefore ?? p.landmarks }); f.who = { id: p.id, name: p.name, number: p.number }; f.ink = { value: INK.value.clone() }; f.wet = 0; f.slot = slot; crew.push(f); crew.sort((a, b) => a.slot - b.slot); scene.add(f.group); if (ready) dress(f, worn(look.now, p.id), null, slot); return f; }
+function seat(p, slot) { const f = new Figure(new PersonPrint(stage.gl, { photo: p.images.before, cut: p.images.cutBefore }), { landmarks: p.landmarksBefore ?? p.landmarks }); f.who = { id: p.id, name: p.name, number: p.number }; f.ink = { value: INK.value.clone() }; f.wet = 0; f.slot = slot; crew.push(f); crew.sort((a, b) => a.slot - b.slot); scene.add(f.group); if (ready) dress(f, worn(look.now, p.id), null, slot); return f; }
 /** Somebody's picture has come: they get up out of the heap at their place. */
 function arrive(p) { const slot = lineUp(people, seats).indexOf(p); if (slot < 0) return; const f = seat(p, slot); layout(); if (!calm()) { f.lift = -f.torso * f.s * 2.2; f.pose(0); } $("#who").children[f.slot].classList.add("on"); }
 /** Everybody who is here now; more sample people wait on the bench, two at a time change places with two who stand. */
