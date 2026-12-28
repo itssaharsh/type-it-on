@@ -74,7 +74,7 @@ Tests: `npm test`. The whole way of a visitor, against a stand-in for Clothsy th
 
 - The people on the page are sample pictures made with AI. Every picture you export says so inside the file, and also when it shows an AI-generated try-on.
 - Before a photo is sent, the person in it ticks three things: they are an adult and it is them, Clothsy keeps the photo for 90 days, and Clothsy may train on it.
-- Our server passes the photo on and keeps no copy. In your browser it stays until you remove it. So that everybody gets one try-on, a cookie and our server remember its number for 14 days.
+- Our server passes the photo on to Clothsy and keeps no copy. In your browser it stays until you remove it. Whoever says no to Clothsy, or finds the try-on busy, gets the clothes pegged on in the browser. So that everybody gets one try-on, a cookie and our server remember its number for 14 days; only a paid one counts.
 
 ## Whose work is in here
 

@@ -32,6 +32,7 @@
         <button type="button" id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button type="button" id="turn" aria-pressed="false" aria-label="Turn round">Turn<span>&nbsp;round</span></button>
       </div>
+      <p id="late" class="label" role="status" hidden></p>
       <div id="dressing"><button type="button" id="same" aria-pressed="false">Same for everybody</button><button type="button" id="done">Done</button></div>
     </div>
     <div id="who"></div>
@@ -45,7 +46,7 @@
 </main>
 <footer>
   <p>Made for HackTheFashion Global'26 with the Clothsy try-on API. Sample pictures made with AI.</p>
-  <p>A photo you add stays in this browser until you remove it. We keep no copy.</p>
+  <p>A photo you add stays in this browser until you remove it, and we keep no copy. If you let Clothsy dress you, it goes to them too: they keep it for 90 days and may train on it.</p>
 </footer>
 <noscript><p class="label">Type It On draws the clothes in your browser and needs JavaScript.</p></noscript>
 <script type="module" src="/js/main.js"></script>

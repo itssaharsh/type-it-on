@@ -10,7 +10,7 @@ const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const url = (bytes, type = 'jpeg') => `data:image/${type};base64,${bytes.toString('base64')}`;
 const agreed = { adult: true, keep90days: true, training: true, at: '2026-12-26T10:00:00Z' };
 
-let fake, app, base, credits = 13, jobs = [], startAnswers = [], seen = [];
+let fake, app, base, credits = 13, jobs = [], startAnswers = [], seen = [], lose = false; // lose: the next start is paid whatever it answers
 const listen = (handler) => new Promise((ok) => { const s = http.createServer(handler).listen(0, '127.0.0.1', () => ok(s)); });
 
 test.before(async () => {
@@ -23,6 +23,7 @@ test.before(async () => {
     if (req.url === '/result.jpg') return res.end(jpeg);
     if (req.url === '/api/v1/account') return send(200, { credits });
     if (req.url === '/api/v1/images') return send(201, { id: 'img_1' });
+    if (req.url === '/api/v1/tryons' && lose) { credits--; lose = false; }
     if (req.url === '/api/v1/tryons') return send(...(startAnswers.shift() ?? [202, { id: 'job-1', status: 'pending' }]));
     send(200, jobs.shift());
   });
@@ -32,7 +33,7 @@ test.before(async () => {
   delete process.env.RESERVE;
 });
 test.after(() => { fake.close(); app.close(); });
-test.beforeEach(() => { credits = 13; jobs = []; startAnswers = []; seen = []; process.env.LIVE = 'on'; return getCache().delete('type-it-on:tries'); });
+test.beforeEach(() => { credits = 13; jobs = []; startAnswers = []; seen = []; process.env.LIVE = 'on'; return getCache().delete('type-it-on:given'); });
 
 let address = 0;
 async function call(path, { body, headers = {} } = {}) {
@@ -150,19 +151,31 @@ test('one try-on for a browser; others in the same office have their own', async
   assert.equal((await call('/api/open')).open, false);
 });
 
-test('a refused or failed try-on is not counted; one without an answer is', async () => {
-  const key = '31111111-2222-4333-8444-555555555555', mine = { cookie: `tried=${key}` }, count = async () => (await getCache().get('type-it-on:tries'))?.length ?? 0;
+test('only a paid try-on counts, and asking again is the very same request', async () => {
+  const key = '31111111-2222-4333-8444-555555555555', mine = { cookie: `tried=${key}` }, given = async () => ((await getCache().get('type-it-on:given')) ?? []).filter((t) => t.day).length;
   startAnswers = [[422, {}]];
   assert.equal((await start()).status, 422);
-  assert.equal(await count(), 0);
+  for (let i = 0; i < 6; i++) { startAnswers = Array(4).fill([502, {}]); assert.equal((await start({}, { 'idempotency-key': key })).code, 'CLOTHSY_DOWN'); } // busy, not paid
+  assert.equal(await given(), 0);
+  assert.equal(seen.filter((r) => r.url === '/api/v1/images').length, 4); // two for the refused one, two for this one
   assert.equal((await start({}, { 'idempotency-key': key })).status, 202);
+  assert.equal(await given(), 1);
+  assert.equal(new Set(startsSent().slice(1).map((r) => r.key + r.body)).size, 1);
   assert.equal((await call('/api/open', { headers: mine })).open, false);
-  jobs = [{ status: 'failed' }];
+  jobs = [{ status: 'failed' }];   // paid back
   await call('/api/tryon?id=job-1');
   assert.equal((await call('/api/open', { headers: mine })).open, true);
-  startAnswers = Array(4).fill([503, {}]);
-  assert.equal((await start()).status, 502);
-  assert.equal(await count(), 1);
+});
+
+test('paid, but the answer was lost: it counts, and the same key still gets it', async () => {
+  const key = '41111111-2222-4333-8444-555555555555';
+  credits = 3;
+  startAnswers = Array.from({ length: 4 }, () => [502, {}]);
+  lose = true;
+  assert.equal((await start({}, { 'idempotency-key': key })).status, 502);
+  assert.equal(credits, 2);
+  assert.equal((await start()).code, 'CLOSED');
+  assert.equal((await start({}, { 'idempotency-key': key })).status, 202);
 });
 
 test('five a day in all, also when they come at once', async () => {
@@ -170,5 +183,5 @@ test('five a day in all, also when they come at once', async () => {
   assert.deepEqual(all.map((r) => r.status).sort(), [202, 202, 202, 202, 202, 409, 409, 409]);
   assert.equal((await call('/api/open')).open, false);
   assert.equal(startsSent().length, 5);
-  assert.doesNotMatch(JSON.stringify(await getCache().get('type-it-on:tries')), /10\.0\.0|image/); // no address, no picture
+  assert.doesNotMatch(JSON.stringify(await getCache().get('type-it-on:given')), /10\.0\.0|data:/); // no address, no picture
 });

@@ -12,7 +12,7 @@
       "excludeFiles": "{public,node_modules,test,design,src,scripts}/**"
     },
     "api/tryon.js": {
-      "maxDuration": 30,
+      "maxDuration": 60,
       "includeFiles": "lib/measure/{tshirt,kurta,hoodie,denim}.png"
     },
     "api/open.js": {

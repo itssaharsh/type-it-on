@@ -5,10 +5,11 @@ import { cleanEdge, loadVision, look, maskPng, miss, trim, withPiece } from "./v
 
 const LONGEST = 1600, MOST = 1.55e6; // JPEG bytes: two of them are 4.1 MB as text in a request, and Vercel stops requests at 4.5 MB
 const TRIED = ["tshirt", "kurta", "hoodie"]; // the pieces with our marks on them: lib/measure. The jacket takes two try-ons, so it is not for here
+const ASKING = 100_000, QUEUE = ["There is a queue.", "Arms still up.", "We knocked again.", "Somebody takes their time.", "Still in the queue.", "Nobody pushed in so far."]; // ms: the last question may take twenty seconds more
 const CLOSED = "Clothsy dresses nobody new right now, so we peg the clothes on you. The others on the page show what a try-on by Clothsy looks like.";
 const NOT_THIS_PHOTO = ["BAD_IMAGE", "TOO_LARGE", "BAD_TYPE", "PHOTO_REJECTED", "FEW_POINTS", "BAD_MASK"];
 
-// next: what the person can do about it: "again", "photo" (choose another one) or "closed"
+// next: what the person can do about it: "again", "busy" (Clothsy's side: ask again by ourselves), "photo" (choose another one) or "closed"
 class Stop extends Error { constructor(message, next) { super(message); this.next = next; } }
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -43,8 +44,8 @@ function standIn(me, picture, { person, landmarks, w, h }) {
   me.replaceChildren(c);
 }
 
-/** Opens the dialog. Resolves to a person (as src/people.js keeps them; pictures are Blobs), to {id, name, size} without a photo, or to null when closed. */
-export function openAddPhoto({ name = "" } = {}) {
+/** Opens the dialog. Resolves to a person (as src/people.js keeps them; pictures are Blobs), to {id, name, size} without a photo, or to null when closed. With late, when Clothsy did not get to it: give that back here to ask again for the same person. */
+export function openAddPhoto({ shot: early, name = "", size = "", piece = "tshirt" } = {}) {
   let done;
   const result = new Promise((ok) => (done = ok)), off = new AbortController();
   const me = el("div", { className: "ap-me" }), step = el("div", { className: "ap-step" }), live = el("p", { className: "ap-live" }), stay = button("Keep going", () => { ask.hidden = true; step.querySelector("h2").focus(); });
@@ -55,7 +56,7 @@ export function openAddPhoto({ name = "" } = {}) {
   live.setAttribute("role", "status");
   ask.setAttribute("role", "alertdialog");
   ask.setAttribute("aria-labelledby", "ap-ask");
-  let size = "", piece = "tshirt", busy = false, person = null, choosing = false;
+  let busy = false, person = null, choosing = false;
 
   function finish(value) { off.abort(); box.close(); box.remove(); done(value); }
   function close() {
@@ -81,7 +82,7 @@ export function openAddPhoto({ name = "" } = {}) {
     catch (e) { if (off.signal.aborted) throw e; throw new Stop("The connection is gone. Your photo is still here, so check it and try again.", "again"); }
     const json = await res.json().catch(() => null);
     if (res.ok && json) return json;
-    throw new Stop(json?.error || "Something went wrong on our side. Please try again.", json?.code === "CLOSED" ? "closed" : NOT_THIS_PHOTO.includes(json?.code) ? "photo" : "again");
+    throw new Stop(json?.error || "Something went wrong on our side. Please try again.", json?.code === "CLOSED" ? "closed" : NOT_THIS_PHOTO.includes(json?.code) ? "photo" : [429, 502, 503, 504].includes(res.status) ? "busy" : "again");
   }
 
   function failed(e, again, shot) {
@@ -90,6 +91,7 @@ export function openAddPhoto({ name = "" } = {}) {
     ask.hidden = true;
     if (!(e instanceof Stop)) console.error(e);
     if (e.next === "closed" && shot) { delete shot.agreed; return show("The fitting room is closed.", say(CLOSED), button("Peg them on me", () => join(shot))); }
+    if (shot && e.next !== "photo") return join(shot, e.next === "busy" ? "The real try-on is busy" : "The real try-on did not work out"); // everybody gets clothes
     const text = e instanceof Stop ? e.message : "Something went wrong here. Please try again.";
     const way = shot ? button("Peg the clothes on me instead", () => join(shot), "ap-quiet") : nameOnly("Just a name, no photo", "ap-quiet"); // there is always a way on to the page
     if (e.next === "photo") show("Not this one.", say(text), button("Choose another photo", choose), way);
@@ -106,7 +108,8 @@ export function openAddPhoto({ name = "" } = {}) {
 
   // Pegging clothes on somebody needs nobody else. Only if Clothsy's fitting room is free do we ask whether they may dress me.
   let free = Promise.resolve(false);
-  function begin() { free = call("/api/open").then((r) => r.open, () => false); loadVision().catch(() => {}); choose(); } // a head start; check() tells of a failure
+  function begin() { free = call("/api/open").then((r) => r.open, () => false); loadVision().catch(() => {}); if (early) again(early); else choose(); } // a head start; check() tells of a failure
+  async function again(shot) { const picture = await createImageBitmap(shot.blob); standIn(me, picture, shot.seen); dress(shot); }
 
   function choose() {
     me.replaceChildren();
@@ -115,7 +118,7 @@ export function openAddPhoto({ name = "" } = {}) {
     const file = pick({}), camera = pick({ capture: "environment" }), touch = matchMedia("(pointer: coarse)").matches;
     show("There is room in here.", say("One photo of you, facing the camera, from your head to below your hips. Arms a little away from your chest."),
       el("div", { className: "ap-row" }, button("Choose a photo", () => file.click()), ...(touch ? [button("Take one now", () => camera.click(), "ap-go ap-two")] : [say("or drop it here")])),
-      say("Only you, and only if you are 18 or older. The photo stays in this browser.", "ap-small"), nameOnly("Just a name, no photo", "ap-quiet"), file, camera);
+      say("Only you, and only if you are 18 or older. The photo stays in this browser, unless you let Clothsy dress you.", "ap-small"), nameOnly("Just a name, no photo", "ap-quiet"), file, camera);
     choosing = true;
   }
 
@@ -133,7 +136,7 @@ export function openAddPhoto({ name = "" } = {}) {
       if (off.signal.aborted) return;
       if (wrong) throw new Stop(wrong, "photo");
       standIn(me, picture, seen);
-      const shot = { blob, seen, key: crypto.randomUUID() }; live.textContent = "Your photo works.";
+      const shot = { blob, seen, key: crypto.randomUUID(), id: crypto.randomUUID() }; live.textContent = "Your photo works.";
       if (await free) agree(shot); else { label(true, shot); step.append(say(CLOSED, "ap-small")); }
     } catch (e) { failed(e, () => check(file)); } finally { clearTimeout(slow); }
   }
@@ -149,7 +152,7 @@ export function openAddPhoto({ name = "" } = {}) {
     const form = el("form", { className: "ap-ticks", onsubmit: (e) => { e.preventDefault(); shot.agreed = { adult: true, keep90days: true, training: true, at: new Date().toISOString() }; label(true, shot); } },
       tick("This is me, and I am 18 or older.", { required: true }), tick("Clothsy, the try-on service, keeps the photo for 90 days.", { required: true }), tick("Clothsy may use it to train its models.", { required: true }), button("I agree"));
     form.lastChild.type = "submit";
-    show("Shall Clothsy dress me?", say("Then the clothes sit on me as if I wore them. For that the photo has to go to them. One try-on for each of us, so this should be a good photo."), form, button("No, just peg them on me", () => label(true, shot), "ap-quiet"), el("div", { className: "ap-friend" }, tick("It is my friend.", { disabled: true }), el("p", {}, "Everybody adds their own photo. ", button("Send them the link", send, "ap-quiet"), " ", sent)));
+    show("Shall Clothsy dress me?", say("Then the clothes sit on me as if I wore them. For that the photo has to go to them; we keep no copy. One try-on for each of us, so this should be a good photo."), form, button("No, just peg them on me", () => label(true, shot), "ap-quiet"), el("div", { className: "ap-friend" }, tick("It is my friend.", { disabled: true }), el("p", {}, "Everybody adds their own photo. ", button("Send them the link", send, "ap-quiet"), " ", sent)));
   }
 
   function label(withPhoto, shot) {
@@ -169,7 +172,7 @@ export function openAddPhoto({ name = "" } = {}) {
   }
 
   const before = async ({ blob, seen }) => ({ before: blob, cutBefore: await maskPng(seen.person, seen.w, seen.h), landmarksBefore: seen.landmarks });
-  async function join(shot) { finish({ id: crypto.randomUUID(), name, size, photo: [shot.seen.w, shot.seen.h], ...(await before(shot)) }); }
+  async function join(shot, why) { finish({ id: shot.id, name, size, photo: [shot.seen.w, shot.seen.h], ...(await before(shot)), wear: piece, ...(why && { late: { why, shot, name, size, piece } }) }); }
 
   // Every finished part stays in shot, so "Try again" goes on where it stopped and never pays twice.
   async function dress(shot) {
@@ -178,13 +181,19 @@ export function openAddPhoto({ name = "" } = {}) {
     show(title, sub, sew, say("AI try-on by Clothsy, from your photo. Mostly 20 seconds, sometimes a minute.", "ap-small"));
     const tell = (big, small) => { step.querySelector("h2").textContent = big; sub.textContent = small; live.textContent = big + " " + small; };
     me.classList.add("ap-busy");
-    let second;
+    let second, queue;
     try {
-      if (!shot.job) {
-        tell(title, "Sending the photo.");
-        shot.began ??= performance.now();
-        shot.job = (await call("/api/tryon", { person: await dataUrl(shot.blob), garment: piece, agreed: shot.agreed }, { "Idempotency-Key": shot.key })).id;
+      const body = { person: await dataUrl(shot.blob), garment: piece, agreed: shot.agreed }, first = performance.now(); let n = 0; if (!shot.job) tell(title, "Sending the photo.");
+      while (!shot.job) try { shot.began = performance.now(); shot.job = (await call("/api/tryon", body, { "Idempotency-Key": shot.key })).id; }
+      catch (e) { // the same question again, never paid twice
+        if (e.next !== "busy" || performance.now() - first > ASKING) throw e;
+        if (!queue) {
+          tell(QUEUE[0], "Clothsy is busy. We keep asking for up to two minutes, then we peg the clothes on me."); sew.classList.add("ap-queue"); step.append(button("Do not wait, peg them on me", () => join(shot), "ap-quiet"));
+          queue = setInterval(() => (step.querySelector("h2").textContent = QUEUE[++n % QUEUE.length]), 6000);
+        }
+        await wait(2000);
       }
+      clearInterval(queue); sew.classList.remove("ap-queue"); step.querySelector(".ap-quiet")?.remove();
       if (!shot.worn) {
         tell("Arms up.", "Clothsy is putting our marked " + PIECES[piece].toLowerCase() + " on me.");
         second = setTimeout(() => tell("Nearly in.", "Just looking for the other sleeve."), 9000);
@@ -203,7 +212,7 @@ export function openAddPhoto({ name = "" } = {}) {
       const found = blobOf(parts); withPiece(seen.person, await createImageBitmap(found), seen.w, seen.h, picture, { picture: await createImageBitmap(shot.blob), person: shot.seen.person });
       const cut = await maskPng(seen.person, seen.w, seen.h), edged = await createImageBitmap(cut), plain = await trim(await createImageBitmap(blobOf(clean)), edged), jpeg = (im) => { const c = canvas(seen.w, seen.h); c.getContext("2d").drawImage(im, 0, 0); return new Promise((k) => c.toBlob(k, "image/jpeg", .94)); };
       person = {
-        id: crypto.randomUUID(), name, size, wear: piece, photo: [seen.w, seen.h], ...(await before(shot)), tryonSeconds: shot.seconds, agreed: shot.agreed,
+        id: shot.id, name, size, wear: piece, photo: [seen.w, seen.h], ...(await before(shot)), tryonSeconds: shot.seconds, agreed: shot.agreed,
         worn: { [piece]: { "clean.jpg": await jpeg(plain), "measured.jpg": await jpeg(await trim(picture, edged)), seconds: shot.seconds, "parts.png": found, "cut.png": cut, maps, landmarks: seen.landmarks, points: fit.points } },
       };
       if (off.signal.aborted) return;
@@ -212,7 +221,7 @@ export function openAddPhoto({ name = "" } = {}) {
       ask.hidden = true;
       live.textContent = "Ready. " + fit.points + " marks found.";
       show("How do I look?", say(fit.points + " marks found. Every word you type now lands on this " + PIECES[piece].toLowerCase() + "."), button("Join the others", () => finish(person)), say("AI-generated try-on, made with Clothsy.", "ap-small"));
-    } catch (e) { failed(e, () => dress(shot), shot); } finally { clearTimeout(second); me.classList.remove("ap-busy"); }
+    } catch (e) { failed(e, () => dress(shot), shot); } finally { clearTimeout(second); clearInterval(queue); me.classList.remove("ap-busy"); }
   }
 
   async function dressed(id) {
@@ -220,7 +229,7 @@ export function openAddPhoto({ name = "" } = {}) {
       await wait(1500);
       let r;
       try { r = await call("/api/tryon?id=" + encodeURIComponent(id)); lost = 0; }
-      catch (e) { if (e.next !== "again" || ++lost > 3) throw e; continue; } // a short gap in the connection is not worth a word
+      catch (e) { if (!["again", "busy"].includes(e.next) || ++lost > 3) throw e; continue; } // a short gap in the connection is not worth a word
       if (r.status === "success") return r.image;
       if (r.status === "failed") throw new Stop(r.message, "photo");
     }
