@@ -41,7 +41,7 @@ const words = new Words({ text: "", ink: "#f00", face: NOTHING.face, scale: 1, d
 const look = new Look({ ...NOTHING, wear: {} }, (now, was) => { controls(); if (ready) show(now, was); }), curtain = new Curtain({ scene, stage, ink: NOTHING.ink, calm }); let clothes = null, shown = look.now, cover = null, origin = null, from = null;
 const HEAD = $("#h-top").textContent, title = () => (document.body.classList.contains("worn") ? "One try-on. Then every design." : HEAD), head = (text = title(), label = title()) => {
   const h = $("#h-top"); if (h.textContent === text) return; const old = h.cloneNode(true); h.textContent = text; h.ariaLabel = label; if (calm()) return;
-  old.removeAttribute("id"); old.ariaHidden = "true"; old.style.cssText = "position:absolute;inset:0 0 auto"; h.after(old); old.animate([{ opacity: 1 }, { translate: "0 -.42em", opacity: 0 }], { duration: 130, easing: "ease-in" }).finished.then(() => old.remove()); h.animate([{ translate: "0 .5em", opacity: 0 }, { opacity: 1, offset: .5 }, { translate: "0 0" }], { duration: 260, delay: 70, fill: "backwards", easing: "cubic-bezier(.2, 1.4, .4, 1)" });
+  old.removeAttribute("id"); old.ariaHidden = "true"; old.style.cssText = "position:absolute;inset:0 0 auto"; h.after(old); old.animate([{ opacity: 1 }, { translate: "0 -.42em", opacity: 0 }], { duration: 130, easing: "ease-in" }).finished.then(() => old.remove()); h.animate([{ translate: "0 .5em", opacity: 0 }, { opacity: 1, offset: .5 }, { translate: "0 0" }], { duration: 260, delay: 130, fill: "backwards", easing: "cubic-bezier(.2, 1.4, .4, 1)" });
 };
 /** A new design comes behind the big cloth, and everything else happens before everybody's eyes. Who tries one swatch after the other does not wait for the cloth each time: there the new design soaks in through the one before. */
 let shows = 0, trying = false;
@@ -164,10 +164,10 @@ function layout(now = true) {
 }
 /** The last stop: what everybody wears, on one rope above their names. */
 function hangOrder() {
-  if (!ready || !stage.stops || !order) return; const spots = order.spots(); if (!spots || !ready || !stage.stops) return; const z = -.3, at = (x, y) => stage.at(x, y, ORDER(), z), keep = new Map(ropes.items.map((g) => [g.id, g])), rows = [...new Set(spots.map((s) => Math.round(s.y)))]; if (!spots.length) return ropes.clear();
+  if (!ready || !stage.stops || !order) return; const spots = order.spots(); if (!spots || !ready || !stage.stops) return; const z = -.3, at = (x, y) => stage.at(x, y, ORDER(), z), keep = new Map(ropes.items.map((g) => [g.whose, g])), rows = [...new Set(spots.map((s) => Math.round(s.y)))]; if (!spots.length) return ropes.clear();
   // The cards leave room above themselves for the longest piece: 43 inches and the pegs.
   const phone = W < 760, room = parseFloat(getComputedStyle($("#order li")).paddingTop), px = Math.min(room / 47, (Math.min(W, 1500) / Math.max(1, spots.filter((s) => Math.round(s.y) === rows[0]).length)) / 32), l = at(-W * .08, 0).x, r = at(W * 1.08, 0).x; ropes.span(rows.map((y) => ({ left: l, right: r, y: at(0, y - room + 2.6 * px).y, sag: .13 })), z, phone ? .02 : .034); ropes.in = ropes.to = 1; ropes.group.visible = true; ropes.wide = W / 100; ropes.z = z;
-  ropes.items = spots.map((s, i) => { const name = worn(shown, s.id), p = people.find((x) => x.id === s.id), was = keep.get(s.id); let g = was; if (was?.name !== name) { was?.dispose(); g = new Garment(name, { ...SHARED, phase: i * 1.3 }); g.id = s.id; } keep.delete(s.id); g.print(shown, words, p); const a = at(s.x, s.y); ropes.hang(g, a.x, rows.indexOf(Math.round(s.y)), px * a.k * (1 + .035 * (Math.max(0, SIZES.indexOf(p?.size ?? "M")) - 2)), i); return g; }); for (const g of keep.values()) g.dispose();
+  ropes.items = spots.map((s, i) => { const name = worn(shown, s.id), p = people.find((x) => x.id === s.id), was = keep.get(s.id); let g = was; if (was?.name !== name) { was?.dispose(); g = new Garment(name, { ...SHARED, phase: i * 1.3 }); g.whose = s.id; } keep.delete(s.id); g.print(shown, words, p); const a = at(s.x, s.y); ropes.hang(g, a.x, rows.indexOf(Math.round(s.y)), px * a.k * (1 + .035 * (Math.max(0, SIZES.indexOf(p?.size ?? "M")) - 2)), i); return g; }); for (const g of keep.values()) g.dispose();
 }
 
 // ---- What the visitor can press --------------------------------------------------------------------------------
