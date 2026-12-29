@@ -4,7 +4,7 @@
 
 **For the one person who orders the shirts for a team, a club or a family function, and for the shop that prints them.** Everybody in the group wears something else: a kurta, a hoodie, a denim jacket, a T-shirt. Type the words, pick a cloth design, and see it on all of them at once, live. Then collect the sizes and hand the order list and the print file to any print shop.
 
-Made for HackTheFashion Global'26, track Try-On Commerce, with the Clothsy AI try-on API.
+**Try it: https://type-it-on-papizosnv7.vercel.app** (no sign-in). Made for HackTheFashion Global'26, track Try-On Commerce, with the Clothsy AI try-on API.
 
 ## One try-on, then every design
 
@@ -38,7 +38,7 @@ The measuring clothes are ours too: cut flat, sewn and hung by a cloth solver (`
 - Type, and the letters land on everybody. Hindi and emoji work.
 - 25 cloth designs, all drawn by us, in five places: all over, chest, back, sleeve, edge. Your own picture or a drawing works as well.
 - Nine pieces of clothing. Press a name and give that person another one.
-- Add yourself with a photo. When the fitting room is open, Clothsy dresses you in a T-shirt, a kurta or a hoodie; without it, the clothes are pegged on you, and the page says so.
+- Add yourself with a photo. When the fitting room is open, Clothsy dresses you in a T-shirt, a kurta or a hoodie; when it is closed or Clothsy does not answer, the clothes are pegged on you, and the page says so.
 - Names, sizes, an order list (CSV), a print file with outlines for each piece, a picture for the group chat, and a link that holds the design and never the people.
 
 Whoever has a Clothsy try-on wears the design in that picture. For everybody else, and for the pieces and the back that no try-on shows, our own 3D clothes hang on pegs in front of them. The page never calls those a try-on.
@@ -55,7 +55,7 @@ npm run dev
 
 Open http://localhost:8477. The first build fetches two MediaPipe models (26 MB).
 
-For new photos, set these on the server. The key never reaches the browser.
+For new photos, copy `.env.example` to `.env` and fill it in; on a host, set the same names there. The key never reaches the browser.
 
 | Name | Meaning |
 |---|---|
