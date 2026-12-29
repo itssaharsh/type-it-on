@@ -58,7 +58,7 @@ function put(hidden = false, now = look.now) {
   const was = shown, changed = (...keys) => keys.some((k) => now[k] !== was[k]), p = plan(now, { repeats: now.pattern ? repeats(now.pattern) : true }); shown = now;
   if (changed("ink")) { const a = from && !calm() ? { x: from.x, y: from.y } : null; stage.setInk(now.ink); letters?.setInk(now.ink, a ?? (hidden && !calm() ? { x: 0, y: 0 } : null)); curtain.setInk?.(now.ink);
     const ring = a && letters?.waves.at(-1); for (const f of crew) f.wet = ring ? Math.hypot(f.x - ring.x, f.y - f.torso * f.s * .4 - ring.y) / ring.far * SPREAD : 0; } from = null;   // the colour reaches each of them with the same ring as the wall
-  inkTo.set(inkOn(now.cloth, now.ink)); clothTo.set(CLOTHS[now.cloth]); if (hidden || calm()) { CLOTH.value.copy(clothTo); for (const u of [INK, ...crew.map((f) => f.ink)]) u.value.copy(inkTo); }
+  inkTo.set(inkOn(now.cloth, now.ink)); clothTo.set(CLOTHS[now.cloth]); if (hidden || calm()) { CLOTH.value.copy(clothTo); for (const u of [INK, ...crew.map((f) => f.ink)]) u.value.copy(inkTo); for (const f of crew) if (f.garment) f.garment.stale = true; }   // no fading, so nothing else says that their print changed
   if (words.bare !== p.bare) { words.bare = p.bare; words.dirty = true; }
   crew.forEach((f, i) => { const name = worn(now, f.who.id); if (f.garment?.name !== name) dress(f, name, hidden ? null : origin, i); });
   const print = changed("pattern", "place", "face") || (changed("text") && (Boolean(now.text.trim()) !== Boolean(was.text.trim()) || now.pattern)); if (print) for (const f of crew) f.garment.print(now, words, f.who, { dry: hidden || calm() || !changed("pattern", "place") });
