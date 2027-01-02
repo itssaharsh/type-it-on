@@ -62,9 +62,10 @@ For new photos, copy `.env.example` to `.env` and fill it in; on a host, set the
 | `CLOTHSY_API_KEY` | your key |
 | `LIVE` | `on` lets visitors send photos, anything else keeps the fitting room closed |
 | `RESERVE` | below this many credits the room closes; 3 keeps the last two back |
+| `PER_DAY` | try-ons a day for all visitors together, 5 if it is not set |
 | `PASS` | whoever sends this in the header `x-pass` may still go in; leave it empty in public |
 
-One try-on for each browser and five a day in all; `lib/clothsy.js` counts them in Vercel's runtime cache.
+One try-on for each browser and `PER_DAY` a day in all; `lib/clothsy.js` counts them in Vercel's runtime cache.
 
 On Vercel, also set `VERCEL_SUPPORT_LARGE_FUNCTIONS=1`, because OpenCV makes the Python function large.
 
